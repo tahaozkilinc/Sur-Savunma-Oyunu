@@ -42,7 +42,7 @@ func _ready() -> void:
 	hp = max_hp
 	position = HOME
 	_model = HeroModel.create(cfg["model"])
-	_model.scale = Vector3.ONE * 1.25
+	_model.scale = Vector3.ONE * 0.92
 	add_child(_model)
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -137,7 +137,7 @@ func hurt(dmg: float, by: EnemySystem.Enemy = null) -> void:
 	_flash = 1.0
 	b.world.shake(0.1)
 	b.hud.hurt_flash()
-	b.fx.text(position + Vector3.UP * 2.6, "-%d" % maxi(int(dmg), 1), Color("ff6a5a"), 46)
+	b.fx.text(position + Vector3.UP * 2.1, "-%d" % maxi(int(dmg), 1), Color("ff6a5a"), 46)
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
@@ -322,7 +322,7 @@ func _animate(dt: float) -> void:
 		_yaw = atan2(_vel.x, _vel.z)
 	_model.rotation.y = lerp_angle(_model.rotation.y, _yaw, 1.0 - exp(-14.0 * dt))
 	_model.set_run(sp / 4.0, dt)
-	b.world.blob(position, 0.72)
+	b.world.blob(position, 0.54)
 	match id:
 		"mage": b.world.glow(_model.tip("propR", 1.0), 0.85, Color(0.35, 0.8, 1.0))
 		"warrior": b.world.glow(_model.tip("propR", 0.2), 0.6)

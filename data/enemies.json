@@ -1,17 +1,17 @@
 {
   "clay_soldier": {
     "model": "clay_soldier", "hp": 26, "speed": 1.75, "damage": 6,
-    "attack_interval": 1.2, "gold": 2, "xp": 1, "radius": 0.45, "height": 1.4,
-    "scale": 1.0, "shake": 0.05
+    "attack_interval": 1.2, "gold": 2, "xp": 1, "radius": 0.45, "height": 1.2,
+    "scale": 0.85, "shake": 0.05
   },
   "clay_brute": {
     "model": "clay_brute", "hp": 260, "speed": 1.05, "damage": 26,
-    "attack_interval": 1.7, "gold": 14, "xp": 6, "radius": 0.95, "height": 2.1,
-    "scale": 1.0, "shake": 0.3
+    "attack_interval": 1.7, "gold": 14, "xp": 6, "radius": 0.95, "height": 1.8,
+    "scale": 0.85, "shake": 0.3
   },
   "clay_captain": {
     "model": "clay_captain", "hp": 1100, "speed": 0.9, "damage": 48,
-    "attack_interval": 1.9, "gold": 40, "xp": 15, "radius": 1.35, "height": 3.3,
-    "scale": 1.5, "shake": 0.6, "boss": true
+    "attack_interval": 1.9, "gold": 40, "xp": 15, "radius": 1.35, "height": 2.75,
+    "scale": 1.25, "shake": 0.6, "boss": true
   }
 }

@@ -69,7 +69,7 @@ func _draw() -> void:
 		_bar(cam.unproject_position(Vector3(0, 4.3, 0)), 260, 26, k, col)
 	if b.hero.alive:
 		if b.hero.hp < b.hero.max_hp:
-			_bar(cam.unproject_position(b.hero.position + Vector3.UP * 2.9), 110, 14, b.hero.hp / b.hero.max_hp, Color("6fe06a"))
+			_bar(cam.unproject_position(b.hero.position + Vector3.UP * 2.25), 90, 14, b.hero.hp / b.hero.max_hp, Color("6fe06a"))
 	elif not b.over:
 		var c := cam.unproject_position(Hero.HOME + Vector3.UP * 1.0)
 		_dot(c, 62, Color(0.1, 0.13, 0.16, 0.65))

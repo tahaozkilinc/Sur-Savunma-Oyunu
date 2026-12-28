@@ -15,7 +15,7 @@ var _model: Node3D
 func _ready() -> void:
 	_model = GameData.model("archer")
 	add_child(_model)
-	_model.scale = Vector3.ONE * 1.1
+	_model.scale = Vector3.ONE * 0.92
 	_cd = randf()
 
 

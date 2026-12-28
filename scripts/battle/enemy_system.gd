@@ -262,7 +262,7 @@ func _seek_slot(e: Enemy) -> void:
 func _draw_enemy(e: Enemy, dt: float) -> void:
 	e.flash = maxf(e.flash - dt * 7.0, 0.0)
 	e.lunge = maxf(e.lunge - dt * 4.0, 0.0)
-	b.world.blob(e.pos, e.radius * 1.25)
+	b.world.blob(e.pos, e.radius * 1.06)
 	var pool: InstPool = _pools[e.type]
 	var c := cos(e.yaw) * e.scale
 	var s := sin(e.yaw) * e.scale

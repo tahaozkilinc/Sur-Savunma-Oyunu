@@ -32,7 +32,7 @@
     "model": "ranger", "color": "3db36c",
     "attack": "arrow", "special": "volley",
     "stats": {
-      "hp": 110, "damage": 12.5, "attack_interval": 0.4, "range": 7.8, "crit": 0.12,
+      "hp": 115, "damage": 14, "attack_interval": 0.4, "range": 7.8, "crit": 0.12,
       "speed": 7.4, "pickup_radius": 2.1, "armor": 0.0, "shots": 2,
       "special_need": 34, "special_power": 1.8, "special_count": 9
     },

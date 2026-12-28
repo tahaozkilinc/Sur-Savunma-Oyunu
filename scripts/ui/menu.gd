@@ -131,7 +131,7 @@ func _process(dt: float) -> void:
 	var e := 1.0 - exp(-9.0 * dt)
 	_cam_x = lerpf(_cam_x, _index * SPACING, e)
 	_band = _band.lerp(_want_band(), e)
-	var span := 3.45 / (_band.y - _band.x)
+	var span := (4.5 if tab == "home" else 4.0) / (_band.y - _band.x)
 	_cam.rotation = Vector3(-0.17, 0, 0)
 	_cam.position = Vector3(_cam_x, 1.3, 0) + _cam.basis.z * span / (2.0 * tan(deg_to_rad(20.0))) - _cam.basis.y * (0.5 - (_band.x + _band.y) * 0.5) * span
 	for i in _heroes.size():
