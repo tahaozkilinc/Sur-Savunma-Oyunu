@@ -16,7 +16,7 @@ func _ready() -> void:
 
 ## Yer tutucu kapaliysa ve SDK yoksa dugmeler hic gorunmez.
 func open() -> bool:
-	return bool(cfg["sandbox"])
+	return bool(cfg["sandbox"]) and not OS.has_feature("mobile")
 
 
 func ads_left(place: String) -> int:

@@ -40,6 +40,7 @@ var _revived := false     # surun ikinci sansi kullanildi mi
 var _cost := {}
 var _frames := 0
 var _worst := 0.0
+var _ranks := 0
 
 
 func _ready() -> void:
@@ -226,7 +227,12 @@ func _tick_waves(dt: float) -> void:
 			if enemies.alive_count() >= EnemySystem.CAP - 12:
 				s["t"] = 0.3   # saha dolu: yer acilinca devam
 				continue
-			enemies.spawn(s["enemy"], s["path"], s["at"], s["hp"])
+			var e := enemies.spawn(s["enemy"], s["path"], s["at"], s["hp"])
+			if e.small:
+				_ranks += 1
+				var el: Dictionary = level["elite"]
+				if not el.is_empty() and wave > 1 and _ranks % int(el["every"]) == 0:
+					enemies.promote(e)
 			s["left"] -= 1
 			s["t"] += s["interval"]
 	spawn_queue = spawn_queue.filter(func(s: Dictionary) -> bool: return s["left"] > 0)

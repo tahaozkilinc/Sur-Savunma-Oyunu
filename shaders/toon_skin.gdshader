@@ -5,6 +5,7 @@ render_mode unshaded;
 // (transform feedback) telefon tarayicisinda her karede ek bir gecis istiyordu.
 uniform vec4 bones[48];       // kemik basina 3 satir
 uniform float flash = 0.0;
+uniform vec3 tint = vec3(1.0);
 uniform vec3 sun = vec3(0.619, 0.781, 0.080);
 varying vec3 v_col;
 
@@ -24,5 +25,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = v_col;
+	ALBEDO = v_col * tint;
 }

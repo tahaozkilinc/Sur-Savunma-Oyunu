@@ -1,0 +1,33 @@
+name: Magaza
+# App Store sayfasini taslak olarak doldurur (ios/magaza.py). Incelemeye gondermez.
+# Elle ya da ios/MAGAZA.txt degisince calisir.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/bold-sagan-0kwsfz, main]
+    paths: [ios/MAGAZA.txt]
+permissions:
+  contents: read
+concurrency: magaza
+jobs:
+  doldur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Doldur
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          export KEY_PATH="$RUNNER_TEMP/asc.p8"
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH")
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install "pyjwt[crypto]"
+          "$RUNNER_TEMP/v/bin/python" ios/magaza.py
+      - name: Anahtari sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"

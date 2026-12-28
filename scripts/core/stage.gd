@@ -53,6 +53,12 @@ static func make(p: Dictionary) -> Dictionary:
 		"start_gold": int(data["start_gold"]), "total": int(src["waves"]), "boss": src["boss"], "rules": [],
 		"base": w,
 	}
+	# Zorluk ilk bolumlerde yumusak baslar, "full" bolumunde tam gucune ulasir.
+	var tg: Dictionary = data["tough"]
+	var ramp := clampf(float(n - int(tg["from"])) / float(int(tg["full"]) - int(tg["from"])), 0.0, 1.0)
+	lv["hp"] *= lerpf(1.0, float(tg["hp"]), ramp)
+	lv["damage"] *= lerpf(1.0, float(tg["damage"]), ramp)
+	lv["elite"] = data["elite"] if n >= int(data["elite"]["from"]) else {}
 	if mode == "campaign":
 		if n == 1 and not p.get("hard", false):
 			lv.merge(data["first"], true)

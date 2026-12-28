@@ -314,7 +314,13 @@
     "REVIVE": "Sur yıkılıyor!",
     "REVIVE_NOTE": "Bir kez daha dayan: surun yarısı onarılır, yakındaki düşmanlar dağılır.",
     "REVIVE_YES": "İzle ve devam et",
-    "REVIVE_NO": "Bırak yıkılsın"
+    "REVIVE_NO": "Bırak yıkılsın",
+    "IN1": "Eski kil ordusu uyandı.",
+    "IN2": "Geriye tek bir fener kaldı.",
+    "IN_SKIP": "Geçmek için dokun",
+    "PRIVACY": "Gizlilik",
+    "PRIVACY_TEXT": "Bu oyun hiçbir kişisel veri toplamaz ve internete bağlanmaz. İlerlemen yalnızca bu cihazda saklanır; oyunu silersen kayıt da silinir.",
+    "VERSION": "Sürüm"
   },
   "en": {
     "WAVE": "Wave",
@@ -631,6 +637,12 @@
     "REVIVE": "The wall is falling!",
     "REVIVE_NOTE": "Hold once more: half the wall is repaired and nearby foes scatter.",
     "REVIVE_YES": "Watch and continue",
-    "REVIVE_NO": "Let it fall"
+    "REVIVE_NO": "Let it fall",
+    "IN1": "The old clay army has risen.",
+    "IN2": "Only one lantern is left.",
+    "IN_SKIP": "Tap to skip",
+    "PRIVACY": "Privacy",
+    "PRIVACY_TEXT": "This game collects no personal data and never goes online. Your progress stays on this device only; deleting the game deletes it too.",
+    "VERSION": "Version"
   }
 }

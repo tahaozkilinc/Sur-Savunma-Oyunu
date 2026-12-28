@@ -18,7 +18,7 @@
     "model": "mage", "color": "9a5cf0",
     "attack": "orb", "special": "starfall",
     "stats": {
-      "hp": 85, "damage": 14, "attack_interval": 0.8, "range": 6.6, "splash": 1.5,
+      "hp": 95, "damage": 15, "attack_interval": 0.8, "range": 6.6, "splash": 1.5,
       "speed": 6.5, "pickup_radius": 2.4, "armor": 0.0, "shots": 1,
       "special_need": 34, "special_radius": 2.2, "special_power": 1.7, "special_count": 5
     },

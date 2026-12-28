@@ -19,6 +19,7 @@ var _drag := false
 var _drag_from := Vector2.ZERO
 var _t := 0.0
 var _root: Control
+var ui: CanvasLayer    # giris sahnesi oynarken gizlenir
 var _top: Control
 var _page: Control
 var _nav: Control
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_vp.add_child(_root)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	ui = layer
 	_view = TextureRect.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,6 +80,8 @@ func _ready() -> void:
 	Sfx.music("menu")
 	_resize()
 	_band = _want_band()
+	if Intro.wanted():
+		add_child(Intro.new())
 
 
 func _exit_tree() -> void:
@@ -210,7 +214,7 @@ func _dress(region: String) -> void:
 func _want_band() -> Vector2:
 	var vh := get_viewport().get_visible_rect().size.y
 	if tab == "home":
-		return Vector2(0.2, 0.68)
+		return Vector2(0.27, 0.68)
 	return Vector2(170.0 / vh, maxf(_sheet_top / vh, 0.3))
 
 
@@ -504,12 +508,10 @@ func _has_news(id: String) -> bool:
 func _home() -> void:
 	var id: String = _order[_index]
 	var col := Color(GameData.heroes[id]["color"])
-	var logo := Logo.new()
-	logo.text = tr("TITLE")
-	logo.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	logo.offset_top = _safe().x + 118
-	logo.offset_bottom = logo.offset_top + 190
-	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var logo := Intro.logo()
+	var lr := Intro.logo_rect(_root.size, _safe().x)
+	logo.position = lr.position
+	logo.size = lr.size
 	_host.add_child(logo)
 	var mid := _root.size.y * 0.47
 	for s: int in [-1, 1]:
@@ -524,7 +526,7 @@ func _home() -> void:
 		ar.add_child(ic)
 		ar.pressed.connect(func() -> void: select(_index + s), CONNECT_DEFERRED)
 		_host.add_child(ar)
-	var side_y := _safe().x + 330
+	var side_y := _safe().x + 470
 	_side("gift", "SIDE_GIFT", Color("e8573f"), side_y, SaveData.first_today("gift"), _gift)
 	if Shop.open():
 		_side("chest", "SIDE_SHOP", Color("e0a01f"), side_y, Shop.ads_left("ember") > 0, _shop, true)
@@ -657,8 +659,9 @@ func _settings() -> void:
 		["DETAIL_OFF" if SaveData.fast else "DETAIL_ON", UiKit.GREEN, func() -> void:
 			SaveData.fast = not SaveData.fast
 			Quality.reset()],
-		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps],
 	]
+	if not OS.has_feature("mobile"):
+		items.append(["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps])
 	v.add_child(UiKit.sound_row(func() -> void:
 		Sfx.music("menu")
 		_settings()))
@@ -670,6 +673,18 @@ func _settings() -> void:
 			rebuild()
 			_settings(), CONNECT_DEFERRED)
 		v.add_child(bt)
+	var pb := UiKit.button(tr("PRIVACY"), Color("6b5878"), 48, Vector2(0, 124))
+	pb.pressed.connect(_privacy, CONNECT_DEFERRED)
+	v.add_child(pb)
+	var cl := UiKit.button(tr("GO_ON"), UiKit.YELLOW, 52, Vector2(0, 130))
+	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
+	v.add_child(cl)
+	v.add_child(UiKit.wrap(UiKit.text("%s %s" % [tr("VERSION"), ProjectSettings.get_setting("application/config/version")], 30, Color("a08a78")), true))
+
+
+func _privacy() -> void:
+	var v := _open_popup(tr("PRIVACY"))
+	v.add_child(UiKit.wrap(UiKit.text(tr("PRIVACY_TEXT"), 42, Color("6b5346")), true))
 	var cl := UiKit.button(tr("GO_ON"), UiKit.YELLOW, 52, Vector2(0, 130))
 	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
 	v.add_child(cl)
@@ -1204,20 +1219,3 @@ class AccountBar:
 		var o := Vector2(52 - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x / 2, 67)
 		draw_string_outline(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48, 12, UiKit.INK)
 		draw_string(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color.WHITE)
-
-
-## Oyun adi: kalin kenar, golge ve altin dolgu; ustunde fener alevi.
-class Logo:
-	extends Control
-	var text := ""
-
-	func _draw() -> void:
-		var f := Hud.bold_font()
-		const Z := 148
-		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z).x
-		var o := Vector2((size.x - w) / 2, 140)
-		draw_string_outline(f, o + Vector2(0, 12), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, 46, Color("2a1a30"))
-		draw_string_outline(f, o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, 46, UiKit.INK)
-		draw_string_outline(f, o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, 20, Color("c9541c"))
-		draw_string(f, o + Vector2(0, 5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, Color("ff9b2e"))
-		draw_string(f, o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, Color("ffe27a"))

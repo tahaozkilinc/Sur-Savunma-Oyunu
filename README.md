@@ -83,3 +83,14 @@ Depo ayarlarında ASC_ISSUER_ID, ASC_KEY_ID ve ASC_KEY_P8 gizli kayıtları gere
 ## Düşman modelleri
 art/units.py 14 karakteri üretir; art/make_units.sh hepsini üretip oyuna aktarır. Her askerin üç kopyası vardır: tam (kartlar), _lite (savaş), _crowd (sahada 60'tan çok düşman varken).
 Bacak ve kol hareketi shaders/toon.gdshader içinde yapılır; uzuv bilgisi modelin UV'sindedir.
+
+## Logo, giriş ve mağaza
+art/logo.py simgeyi (ios/icon.png) ve logoları (assets/ui) Blender Cycles ile çizer. FONT değişkeni kalın Baloo 2 dosyasını göstermelidir.
+scripts/ui/intro.gd açılış sahnesidir; oyun her açıldığında bir kez oynar, dokununca geçilir.
+ios/store mağaza metinlerini ve ekran görüntülerini tutar; görüntüleri tools/store_shots.sh üretir.
+ios/magaza.py App Store sayfasının boş alanlarını taslak olarak doldurur, incelemeye göndermez. ios/MAGAZA.txt içindeki sayı değişince .github/workflows/magaza.yml çalışır.
+docs/index.html gizlilik ve destek sayfasıdır.
+Reklam ve satın alma yer tutucuları telefonda hiç görünmez (scripts/core/shop.gd).
+
+## Zorluk
+data/levels.json: "tough" tüm düşmanların canını ve hasarını bölüm ilerledikçe artırır, "elite" seçkin askerleri ayarlar.

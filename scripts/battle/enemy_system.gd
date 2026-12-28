@@ -38,12 +38,15 @@ class Enemy:
 	var road := "main"
 	var tough := 0.0         # sersemlemeye bagisik kaldigi sure
 	var small := true
+	var gold := 0
+	var elite := false
 
 const CAP := 170
 const COLS := 7
 const ROWS := 4
 const GAP := 0.95
 const STEP := 0.3
+const GILD := Color(1.75, 1.5, 0.5)
 
 var b: Battle
 var list: Array[Enemy] = []
@@ -54,6 +57,7 @@ var _spawned := 0
 var _hero := Vector3.ZERO
 var _fight := false
 var _tint := false
+var _gilded := false
 var _turn_k := 0.0
 var _big: Array[Enemy] = []   # kucukler bunlarin cevresinden dolasir
 var boss: Enemy
@@ -104,6 +108,7 @@ func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> Enemy:
 	e.cfg = GameData.enemies[type]
 	e.type = type
 	e.path = _path(path)
+	e.gold = int(e.cfg["gold"])
 	e.road = path
 	e.length = (e.path.size() - 2) * STEP
 	e.dist = e.length * at
@@ -138,6 +143,18 @@ func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> Enemy:
 	if e.cfg.get("boss", false):
 		boss = e
 	return e
+
+
+## Seckin asker: iri, altin renkli, cok dayanikli; kirilinca bol altin verir.
+func promote(e: Enemy) -> void:
+	var c: Dictionary = b.level["elite"]
+	e.elite = true
+	e.max_hp *= float(c["hp"])
+	e.hp = e.max_hp
+	e.damage *= float(c["damage"])
+	e.scale *= float(c["scale"])
+	e.height *= float(c["scale"])
+	e.gold *= int(c["gold"])
 
 
 func _path_pos(e: Enemy) -> Vector3:
@@ -247,13 +264,14 @@ func _die(e: Enemy, from: Vector3) -> void:
 			c.lane = -0.9 + i * 0.6
 			c.lane_now = c.lane
 			c.pos = e.pos + Vector3(c.lane, 0, 0.4 * (i % 2))
-	b.coins.drop(e.pos, b.bonus_gold(int(e.cfg["gold"])), (e.pos - from).normalized())
+	b.coins.drop(e.pos, b.bonus_gold(e.gold), (e.pos - from).normalized())
 
 
 func tick(dt: float) -> void:
 	for id: String in _pools:
 		(_pools[id] as InstPool).begin()
 	_hero = b.hero.position
+	_gilded = not (b.level["elite"] as Dictionary).is_empty()
 	_tint = float(b.mods["slow"]) > 0.0
 	_fight = b.hero.alive and not b.over
 	_turn_k = 1.0 - exp(-10.0 * dt)
@@ -474,8 +492,8 @@ func _draw_enemy(e: Enemy, dt: float) -> void:
 	var i := pool.add(Transform3D(Vector3(c, 0, -s), Vector3(0, e.scale, 0), Vector3(s, 0, c), e.pos))
 	if i >= 0:
 		pool.multimesh.set_instance_custom_data(i, Color(e.flash * 0.85, fmod(e.phase, TAU), e.lunge, 1.0))
-		if _tint:
-			pool.multimesh.set_instance_color(i, Color(0.55, 0.85, 1.6) if e.slow > 0.0 else Color.WHITE)
+		if _tint or _gilded:
+			pool.multimesh.set_instance_color(i, Color(0.55, 0.85, 1.6) if e.slow > 0.0 else (GILD if e.elite else Color.WHITE))
 
 
 ## Kucuk askerler onlerindeki devin icinden gecmez, yanindan dolasir.
