@@ -144,6 +144,12 @@ if ver:
             break
         time.sleep(30)
     print("Derlemeler:", ", ".join("%s %s" % (b["attributes"]["version"], b["attributes"]["processingState"]) for b in builds))
+    try:   # Apple'in reddettigi yuklemeler derleme listesinde cikmaz; nedeni burada yazar.
+        for u in get("apps/%s/buildUploads" % app["id"], limit=10):
+            at = u["attributes"]
+            print("Yukleme:", at.get("cfBundleShortVersionString"), at.get("cfBundleVersion"), at.get("uploadedDate"), json.dumps(at.get("state")))
+    except Refused as e:
+        print("Yukleme kaydi okunamadi:", e)
     ready = next((b for b in builds if b["attributes"]["processingState"] == "VALID" and not b["attributes"]["expired"]), None)
     if ready:
         write("derleme %s surume baglandi" % ready["attributes"]["version"], "PATCH", "appStoreVersions/%s/relationships/build" % ver["id"], {"data": {"type": "builds", "id": ready["id"]}})
