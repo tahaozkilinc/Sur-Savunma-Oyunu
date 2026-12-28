@@ -69,7 +69,7 @@ def localize(kind, parent_kind, parent_id, rel, locale, want, have):
 
 
 def screenshots(loc_id, locale):
-    files = sorted(glob.glob(os.path.join(HERE, "store", locale, "*.png")))
+    files = sorted(glob.glob(os.path.join(HERE, "store", "tr" if locale == "tr" else "en-US", "*.png")))
     kind = "APP_IPHONE_67"
     sets = get("appStoreVersionLocalizations/%s/appScreenshotSets" % loc_id)
     s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == kind), None)
@@ -94,6 +94,7 @@ def screenshots(loc_id, locale):
 
 
 text = json.load(open(os.path.join(HERE, "store", "metin.json"), encoding="utf-8"))
+text["en-GB"] = text["en-US"]   # kaydin ana dili; ayni Ingilizce metin
 short = re.search(r'application/short_version="([^"]+)"', open(os.path.join(HERE, "..", "export_presets.cfg")).read()).group(1)
 app = next(a for a in get("apps", filter__bundleId=BUNDLE) if a["attributes"]["bundleId"] == BUNDLE)
 print("Uygulama bulundu. Ana dil:", app["attributes"]["primaryLocale"])
@@ -102,6 +103,7 @@ infos = get("apps/%s/appInfos" % app["id"])
 info = next((i for i in infos if (i["attributes"].get("state") or i["attributes"].get("appStoreState")) in OPEN), None)
 if info:
     have = get("appInfos/%s/appInfoLocalizations" % info["id"])
+    print("Kayitli adlar:", {d["attributes"]["locale"]: d["attributes"]["name"] for d in have})
     for loc, t in text.items():
         localize("appInfoLocalizations", "appInfos", info["id"], "appInfo", loc, {"name": t["name"], "subtitle": t["subtitle"], "privacyPolicyUrl": SITE}, have)
     try:
