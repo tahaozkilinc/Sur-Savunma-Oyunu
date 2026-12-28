@@ -484,7 +484,7 @@ func _nav_bar() -> void:
 ## Sekmede yapilabilecek bir sey varsa kirmizi nokta.
 func _has_news(id: String) -> bool:
 	match id:
-		"talents": return SaveData.points() > 0
+		"talents": return SaveData.points() > 0 and not SaveData.mastered()
 		"modes":
 			for m: String in ["daily", "bosses"]:
 				if SaveData.mode_open(m) and SaveData.first_today(m):
@@ -1068,7 +1068,8 @@ func _items_page() -> void:
 		rebuild(), CONNECT_DEFERRED)
 	br.add_child(wb)
 	var ok := SaveData.can_merge(_picked)
-	var mb := UiKit.button("%s %d/%d" % [tr("MERGE"), mini(SaveData.merge_pool(_picked), 3), int(GameData.items["merge_count"])], UiKit.PURPLE if ok else Color("a99c88"), 38, Vector2(0, 92))
+	var top := SaveData.rarity(_picked) >= (GameData.items["scale"] as Array).size() - 1
+	var mb := UiKit.button(tr("MAX") if top else "%s %d/%d" % [tr("MERGE"), mini(SaveData.merge_pool(_picked), 3), int(GameData.items["merge_count"])], UiKit.PURPLE if ok else Color("a99c88"), 38, Vector2(0, 92))
 	mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mb.pressed.connect(func() -> void:
 		var out := SaveData.merge(_picked)
@@ -1078,6 +1079,16 @@ func _items_page() -> void:
 			_heroes[_index].special()
 			rebuild(), CONNECT_DEFERRED)
 	br.add_child(mb)
+	if SaveData.can_melt(_picked):
+		var xb := UiKit.button("%s +%d" % [tr("MELT"), int(GameData.items["melt"][SaveData.rarity(_picked)])], Color("e8733f"), 38, Vector2(0, 92))
+		xb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		xb.pressed.connect(func() -> void:
+			if SaveData.melt(_picked) > 0:
+				Sfx.play("coin")
+				if not SaveData.items.has(_picked):
+					_picked = ""
+				rebuild(), CONNECT_DEFERRED)
+		br.add_child(xb)
 	v.add_child(UiKit.wrap(UiKit.text(tr("MERGE_HINT"), 28, Color("8a6a4f")), true))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1114,7 +1125,12 @@ func _talents_page() -> void:
 	var v := _sheet(1240)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	head.add_child(UiKit.wrap(UiKit.text("%s: %d" % [tr("POINTS"), SaveData.points()], 46, UiKit.PURPLE)))
+	if SaveData.mastered():
+		var su: Dictionary = GameData.talents["surplus"]
+		var txt := "%s %d: %s" % [tr("SURPLUS"), SaveData.points(), UiKit.describe(su, SaveData.points())] if SaveData.points() > 0 else tr("SURPLUS_HINT")
+		head.add_child(UiKit.wrap(UiKit.text(txt, 34, UiKit.PURPLE)))
+	else:
+		head.add_child(UiKit.wrap(UiKit.text("%s: %d" % [tr("POINTS"), SaveData.points()], 46, UiKit.PURPLE)))
 	if not SaveData.talents.is_empty():
 		var rb := UiKit.button(tr("RESET"), Color("a99c88"), 32, Vector2(330, 84))
 		rb.pressed.connect(func() -> void:

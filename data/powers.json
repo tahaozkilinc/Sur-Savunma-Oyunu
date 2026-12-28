@@ -20,6 +20,9 @@
     "blast":   {"icon": "orb", "max": 3, "weight": 10, "hero": "mage", "add": {"splash": 0.4}},
     "twin":    {"icon": "star", "max": 2, "weight": 5, "hero": "mage", "add": {"shots": 1}},
     "multi":   {"icon": "bow", "max": 2, "weight": 6, "hero": "ranger", "add": {"shots": 1}},
-    "eagle":   {"icon": "arrow", "max": 3, "weight": 9, "hero": "ranger", "mul": {"range": 0.12, "damage": 0.10}}
+    "eagle":   {"icon": "arrow", "max": 3, "weight": 9, "hero": "ranger", "mul": {"range": 0.12, "damage": 0.10}},
+    "x_might": {"icon": "swords", "max": 999, "weight": 10, "extra": true, "mul": {"damage": 0.06, "tower_damage": 0.06}},
+    "x_feast": {"icon": "heart", "max": 999, "weight": 8, "extra": true, "heal": 1.0, "wall_heal": 0.15},
+    "x_gold":  {"icon": "coin", "max": 999, "weight": 8, "extra": true, "gold": 25}
   }
 }

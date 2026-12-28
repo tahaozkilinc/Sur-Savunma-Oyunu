@@ -44,6 +44,9 @@ func _initialize() -> void:
 func save(id: String, parts: Dictionary, offsets := {}) -> void:
 	if not only.is_empty() and not id in only:
 		return
+	# Dusmanlar ve okcu artik Blender'dan gelir (art/units.py); ustlerine yazma.
+	if id == "archer" or ResourceLoader.exists("res://models/%s_lite.res" % id) or id.begins_with("boss") or id == "clay_captain":
+		return
 	var root := Node3D.new()
 	root.name = id.to_pascal_case()
 	for k: String in parts:

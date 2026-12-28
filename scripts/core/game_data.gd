@@ -70,6 +70,12 @@ func soft_mesh(src: Mesh, k: float) -> Mesh:
 	return out
 
 
+## Savasta cok sayida cizilen dusmanin hafif kopyasi (tools/import_units.gd uretir).
+func crowd_mesh(id: String, light: bool, kind := "lite") -> Mesh:
+	var p := "res://models/%s_%s.res" % [id, kind]
+	return load(p) if light and ResourceLoader.exists(p) else model_mesh(id)
+
+
 ## Kalabalik nesneler (dusman, altin, ok) MultiMesh ile cizilir:
 ## model sahnesindeki ilk MeshInstance3D'nin mesh'i kullanilir.
 func model_mesh(id: String) -> Mesh:

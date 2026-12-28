@@ -197,12 +197,12 @@ class Model:
         ob = bpy.context.view_layer.objects.active
         ob.name = "Body"
         # Keskin kenarlar duz, geri kalan yumusak.
-        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(42))
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(getattr(self, "sharp", 42)))
         for m in list(ob.modifiers):
             bpy.ops.object.modifier_apply(modifier=m.name)
         return ob
 
-    def _occlusion(self, me, rays=56, dist=0.55):
+    def _occlusion(self, me, rays=56, dist=0.55, power=1.0):
         """Kuytu yerleri koyultur; oyunda bedava derinlik hissi verir."""
         bm = bmesh.new()
         bm.from_mesh(me)
@@ -227,7 +227,7 @@ class Model:
                 h = tree.ray_cast(v.co + n * 0.012, d, dist)
                 if h[0] is not None:
                     hit += c * (1 - 0.6 * h[3] / dist)
-            o = hit / tot
+            o = hit / tot * power
             c = ca.data[v.index].color
             if c[3] < 0.6:
                 continue

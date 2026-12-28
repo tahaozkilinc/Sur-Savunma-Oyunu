@@ -17,7 +17,17 @@ void vertex() {
 		float hit = sin(INSTANCE_CUSTOM.z * 3.14159);
 		float sq = 1.0 + INSTANCE_CUSTOM.x * 0.16;
 		VERTEX *= vec3(sq, 2.0 - sq, sq);
-		float a = 0.08 + hit * 0.5;
+		// Uzuvlar: UV.x = uzuv no + kalca derinligi, UV.y = eklem yuksekligi (art/units.py).
+		float code = UV.x * 8.0;
+		float limb = floor(code + 0.001);
+		if (limb > 0.5) {
+			vec2 piv = vec2(UV.y * 4.0, (fract(code + 0.001) - 0.05) / 0.9 * 4.0 - 2.0);
+			float w = limb < 1.5 ? s * 0.75 : (limb < 2.5 ? -s * 0.75 : (limb < 3.5 ? -s * 0.35 : s * 0.25 - hit * 1.7));
+			mat2 rl = mat2(vec2(cos(w), sin(w)), vec2(-sin(w), cos(w)));
+			VERTEX.yz = rl * (VERTEX.yz - piv) + piv;
+			NORMAL.yz = rl * NORMAL.yz;
+		}
+		float a = 0.08 + hit * 0.34;
 		mat2 rx = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
 		float b = s * 0.13;
 		mat2 rz = mat2(vec2(cos(b), sin(b)), vec2(-sin(b), cos(b)));

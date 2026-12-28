@@ -79,3 +79,7 @@ Fizik ve mantık kurallarını her karede denetleyen hata avcısı:
 ## iOS (TestFlight)
 .github/workflows/testflight.yml oyunu derler ve TestFlight'a yükler. ios/YUKLE.txt içindeki sayıyı artırıp göndermek yeni bir yükleme başlatır.
 Depo ayarlarında ASC_ISSUER_ID, ASC_KEY_ID ve ASC_KEY_P8 gizli kayıtları gerekir. Uygulama kimliği: com.tahaozkilinc.sonfener
+
+## Düşman modelleri
+art/units.py 14 karakteri üretir; art/make_units.sh hepsini üretip oyuna aktarır. Her askerin üç kopyası vardır: tam (kartlar), _lite (savaş), _crowd (sahada 60'tan çok düşman varken).
+Bacak ve kol hareketi shaders/toon.gdshader içinde yapılır; uzuv bilgisi modelin UV'sindedir.

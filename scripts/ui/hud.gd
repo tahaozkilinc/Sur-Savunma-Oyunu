@@ -446,11 +446,18 @@ func show_powers(list: Array[String]) -> void:
 		row.add_child(tx)
 		tx.add_child(UiKit.text(tr("P_" + id), 54))
 		tx.add_child(UiKit.wrap(UiKit.text(tr("D_" + id), 38, Color("7a5f55"))))
-		if not p.has("wall_heal"):
+		if not p.has("wall_heal") and not p.has("extra"):
 			var pp := UiKit.Pips.new(int(p["max"]), have + 1, col)
 			pp.custom_minimum_size = Vector2(46 * int(p["max"]), 20)
 			pp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			tx.add_child(pp)
+			pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var pr := HBoxContainer.new()
+			pr.add_theme_constant_override("separation", 20)
+			pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tx.add_child(pr)
+			pr.add_child(pp)
+			if have + 1 == int(p["max"]):
+				pr.add_child(UiKit.text(tr("MAX"), 32, Color("e8573f")))
 		bt.modulate.a = 0.0
 		var tw := bt.create_tween()
 		tw.tween_interval(0.08 * i)

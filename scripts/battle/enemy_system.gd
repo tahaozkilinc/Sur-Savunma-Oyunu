@@ -35,6 +35,9 @@ class Enemy:
 	var tell := 0.0          # yer sarsintisi oncesi uyari suresi
 	var tell_cfg: Dictionary
 	var mul := 1.0
+	var road := "main"
+	var tough := 0.0         # sersemlemeye bagisik kaldigi sure
+	var small := true
 
 const CAP := 170
 const COLS := 7
@@ -54,6 +57,9 @@ var _tint := false
 var _turn_k := 0.0
 var _big: Array[Enemy] = []   # kucukler bunlarin cevresinden dolasir
 var boss: Enemy
+var _near := {}
+var _far := {}
+var _crowded := false
 
 
 func _ready() -> void:
@@ -72,8 +78,21 @@ func prewarm(kinds: Array[String]) -> void:
 func _pool(id: String) -> InstPool:
 	if not _pools.has(id):
 		var one: bool = GameData.enemies[id].get("boss", false)
-		_pools[id] = InstPool.create(self, GameData.soft_mesh(GameData.model_mesh(GameData.enemies[id]["model"]), 0.16), 6 if one else CAP, false, true)
+		_pools[id] = InstPool.create(self, GameData.soft_mesh(GameData.crowd_mesh(GameData.enemies[id]["model"], not one), 0.12), 6 if one else CAP, false, true)
+		if not one:
+			_near[id] = (_pools[id] as InstPool).multimesh.mesh
+			_far[id] = GameData.soft_mesh(GameData.crowd_mesh(GameData.enemies[id]["model"], true, "crowd"), 0.12)
 	return _pools[id]
+
+
+## Saha kalabaliklasinca askerler daha az ucgenle cizilir.
+func _detail() -> void:
+	var want := list.size() > (45 if _crowded else 60)
+	if want == _crowded:
+		return
+	_crowded = want
+	for id: String in _near:
+		(_pools[id] as InstPool).multimesh.mesh = _far[id] if want else _near[id]
 
 
 func alive_count() -> int:
@@ -85,10 +104,12 @@ func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> Enemy:
 	e.cfg = GameData.enemies[type]
 	e.type = type
 	e.path = _path(path)
+	e.road = path
 	e.length = (e.path.size() - 2) * STEP
 	e.dist = e.length * at
 	_spawned += 1
 	e.radius = float(e.cfg["radius"])
+	e.small = e.radius <= 0.7
 	e.speed = float(e.cfg["speed"]) * float(b.level["speed"])
 	e.scale = float(e.cfg["scale"]) * float(b.level["scale"])
 	e.damage = float(e.cfg["damage"]) * float(b.level["damage"])
@@ -221,9 +242,7 @@ func _die(e: Enemy, from: Vector3) -> void:
 		_explode(e, false)
 	if e.cfg.has("split"):
 		for i in int(e.cfg["split"][1]):
-			var c := spawn(e.cfg["split"][0], "main", 0.0, e.mul)
-			c.path = e.path
-			c.length = e.length
+			var c := spawn(e.cfg["split"][0], e.road, 0.0, e.mul)
 			c.dist = clampf(e.dist - 0.9 + i * 0.6, 0.0, e.length)
 			c.lane = -0.9 + i * 0.6
 			c.lane_now = c.lane
@@ -249,6 +268,8 @@ func tick(dt: float) -> void:
 		if e.dead:
 			continue
 		_draw_enemy(e, dt)
+	_separate(dt)
+	_detail()
 	for id: String in _pools:
 		(_pools[id] as InstPool).end()
 	list = list.filter(func(e: Enemy) -> bool: return not e.dead)
@@ -256,6 +277,7 @@ func tick(dt: float) -> void:
 
 func _move(e: Enemy, dt: float) -> void:
 	e.cd = maxf(e.cd - dt, 0.0)
+	e.tough -= dt
 	if e.stun > 0.0:
 		e.stun -= dt
 		return
@@ -325,8 +347,96 @@ func _move(e: Enemy, dt: float) -> void:
 		face = step
 		e.pos += step.limit_length(speed * 1.35 * dt)
 		e.phase += dt * speed * 5.0
+	else:
+		# Durunca adim yarida kalmaz, ayaklar yere basar.
+		e.phase = move_toward(e.phase, roundf(e.phase / PI) * PI, dt * 9.0)
 	if face.length_squared() > 0.0001:
 		e.yaw = lerp_angle(e.yaw, atan2(face.x, face.z), _turn_k)
+
+
+## Sersemletme tek yerden gecer: iri dusman ve patron surekli kilitlenemez.
+func stun(e: Enemy, t: float) -> void:
+	if t <= 0.0 or e.dead:
+		return
+	if e.small:
+		e.stun = maxf(e.stun, t)
+	elif e.tough <= 0.0:
+		e.stun = t * 0.6
+		e.tough = e.stun + (4.0 if e.cfg.get("boss", false) else 2.0)
+
+
+## Askerler ve kahraman ic ice gecmez. Iki karede bir, ucte biri denetlenir.
+var _turn := 0
+var _grid := {}
+
+
+func _separate(dt: float) -> void:
+	_turn += 1
+	if _turn % 2:
+		return
+	_grid.clear()
+	for e in list:
+		if e.small and not e.dead:
+			var k := (int(e.pos.x + 64.0) << 8) + int(e.pos.z + 64.0)
+			if _grid.has(k):
+				(_grid[k] as Array).append(e)
+			else:
+				_grid[k] = [e]
+	var lim := minf(18.0 * dt, 0.4)
+	for i in range(_turn / 2 % 3, list.size(), 3):
+		var e := list[i]
+		if e.dead or not e.small or e.slot >= 0:
+			continue
+		var walking := e.dist < e.length - 0.5 and not (e.ranged > 0.0 and e.dist >= e.length - e.ranged)
+		var px := 0.0
+		var pz := 0.0
+		var cx := int(e.pos.x + 64.0)
+		var cz := int(e.pos.z + 64.0)
+		for gx in range(cx - 1, cx + 2):
+			for gz in range(cz - 1, cz + 2):
+				var cell: Variant = _grid.get((gx << 8) + gz)
+				if cell == null:
+					continue
+				for o: Enemy in cell:
+					if o == e:
+						continue
+					var dx := e.pos.x - o.pos.x
+					var dz := e.pos.z - o.pos.z
+					var d2 := dx * dx + dz * dz
+					var r := (e.radius + o.radius) * 0.82
+					if d2 >= r * r:
+						continue
+					if d2 < 0.0004:
+						dx = cos(e.phase)
+						dz = sin(e.phase)
+						d2 = 1.0
+					var d := sqrt(d2)
+					px += dx / d * (r - minf(d, r))
+					pz += dz / d * (r - minf(d, r))
+		if _fight:
+			var hx := e.pos.x - _hero.x
+			var hz := e.pos.z - _hero.z
+			var h2 := hx * hx + hz * hz
+			var hr := e.radius + 0.32
+			if h2 < hr * hr and h2 > 0.0004:
+				var h := sqrt(h2)
+				e.pos.x += hx / h * minf(hr - h, lim)
+				e.pos.z += hz / h * minf(hr - h, lim)
+		if px == 0.0 and pz == 0.0:
+			continue
+		if walking:
+			# Yururken yalnizca yana acilir: yol ustunde kalir.
+			var f := clampi(int(e.dist / STEP), 0, e.path.size() - 2)
+			var dir := e.path[f + 1] - e.path[f]
+			var side := (px * -dir.z + pz * dir.x) / STEP
+			e.lane_now = clampf(e.lane_now + clampf(side * 0.5, -lim, lim), -1.35, 1.35)
+			# Arkadaki biraz bekler, sira acilir.
+			var along := (px * dir.x + pz * dir.z) / STEP
+			if along < 0.0:
+				e.dist = maxf(e.dist + maxf(along * 0.5, -lim * 0.5), 0.0)
+		else:
+			e.pos.x = clampf(e.pos.x + clampf(px * 0.5, -lim, lim), -9.5, 9.5)
+			e.pos.z = maxf(e.pos.z + clampf(pz * 0.5, -lim, lim), 1.0)
 
 
 func _strike(e: Enemy) -> void:
@@ -349,7 +459,7 @@ func _seek_slot(e: Enemy) -> void:
 
 func _draw_enemy(e: Enemy, dt: float) -> void:
 	e.flash = maxf(e.flash - dt * 7.0, 0.0)
-	e.lunge = maxf(e.lunge - dt * 4.0, 0.0)
+	e.lunge = maxf(e.lunge - dt * 3.2, 0.0)
 	b.world.blob(e.pos, e.radius * 1.06)
 	if e.tell > 0.0:
 		# Yer sarsintisi uyarisi: buyuyen kizil halka.
@@ -373,7 +483,7 @@ func _steer(e: Enemy, dt: float) -> void:
 	var want := e.lane
 	if e.radius <= 0.7:
 		for g in _big:
-			if g.path == e.path and absf(g.dist - e.dist) < g.radius + 1.4:
+			if g.road == e.road and absf(g.dist - e.dist) < g.radius + 1.4:
 				want = (g.radius + 0.55) * (1.0 if e.lane >= 0.0 else -1.0)
 				break
 	if e.lane_now != want:
@@ -425,9 +535,7 @@ func _abilities(e: Enemy, dt: float) -> void:
 				b.fx.wave(e.pos, 3.0, Color("b06aff"))
 				Sfx.play("magic", 4.0, 0.6)
 				for i in int(c["count"]):
-					var s := spawn(c["type"], "main", 0.0, e.mul)
-					s.path = e.path
-					s.length = e.length
+					var s := spawn(c["type"], e.road, 0.0, e.mul)
 					s.dist = clampf(e.dist + 1.2 + (i / 2) * 0.8, 0.0, e.length)
 					s.pos = _path_pos(s)
 					b.fx.puff(s.pos + Vector3.UP * 0.4, 2, 1.0, Color("c9a6ff"))

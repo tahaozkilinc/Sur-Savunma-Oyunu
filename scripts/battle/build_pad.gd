@@ -87,7 +87,9 @@ func _is_available() -> bool:
 	if cost() < 0 or b.over:
 		return false
 	if type == "repair":
-		return b.wall.hp < b.wall.max_hp - 0.5 and not b.wall.broken
+		# Birkac canlik cizik icin altin harcatma: onarimin en az yarisi ise yarasin.
+		var use := b.wall.max_hp * float(GameData.towers["repair"]["heal"]) * float(b.mods["repair"])
+		return not b.wall.broken and b.wall.max_hp - b.wall.hp >= (use * 0.5 if paid == 0 else 0.5)
 	return b.wave > int(cfg.get("after_wave", 0))
 
 
@@ -143,7 +145,7 @@ func tick(dt: float) -> void:
 	var c := maxi(cost(), 1)
 	var on := active and b.hero.alive and _hero_on()
 	_stand = _stand + dt if on else 0.0
-	if _stand > 0.08 and b.gold > 0:
+	if _stand > 0.18 and b.gold > 0:
 		_flow += dt * maxf(float(c) / 0.9, 18.0)
 		var n := mini(mini(int(_flow), b.gold), remaining())
 		_flow -= int(_flow)

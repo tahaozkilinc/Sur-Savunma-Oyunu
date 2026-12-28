@@ -165,6 +165,19 @@ func apply(base: Dictionary, list: Array) -> Dictionary:
 	return s
 
 
+## Sinira dayanan degerin fazlasi bosa gitmez: kritik sansi kritik gucune, zirh cana doner.
+func settle(s: Dictionary) -> Dictionary:
+	var over := float(s.get("crit", 0.0)) - 1.0
+	if over > 0.0:
+		s["crit"] = 1.0
+		s["crit_power"] = float(s["crit_power"]) + over * 2.0
+	over = float(s.get("armor", 0.0)) - 0.8
+	if over > 0.0:
+		s["armor"] = 0.8
+		s["hp"] = float(s["hp"]) * (1.0 + over)
+	return s
+
+
 ## Taban + gelistirme + ustalik + ekipman + yetenek agaci.
 func stats(h: String) -> Dictionary:
 	var cfg: Dictionary = GameData.heroes[h]
@@ -185,7 +198,9 @@ func stats(h: String) -> Dictionary:
 				list.append([n, talents[n["id"]]])
 	if GameData.talents.has("per_level"):
 		list.append([GameData.talents["per_level"], int(account()["level"]) - 1])
-	return apply(s, list)
+	if mastered():
+		list.append([GameData.talents["surplus"], points()])
+	return settle(apply(s, list))
 
 
 # ------------------------------------------------------------- ekipman
@@ -268,6 +283,21 @@ func merge(key: String) -> String:
 	return out
 
 
+## Fazla parca Kor'a cevrilir. Takili olan son parca eritilemez.
+func can_melt(key: String) -> bool:
+	return int(items.get(key, 0)) > (1 if equip.get(slot_of(key), "") == key else 0)
+
+
+func melt(key: String) -> int:
+	if not can_melt(key):
+		return 0
+	add_item(key, -1)
+	var gain := int(GameData.items["melt"][rarity(key)])
+	ember += gain
+	store()
+	return gain
+
+
 # ------------------------------------------------------------- hesap seviyesi ve yetenek agaci
 func account() -> Dictionary:
 	var lv := 1
@@ -303,6 +333,15 @@ func learn(branch: int, tier: int) -> bool:
 	var id: String = GameData.talents["branches"][branch]["nodes"][tier]["id"]
 	talents[id] = int(talents.get(id, 0)) + 1
 	store()
+	return true
+
+
+## Agactaki her yetenek en ust seviyede mi? Oyleyse kalan puanlar "Ustalik" olur.
+func mastered() -> bool:
+	for br: Dictionary in GameData.talents["branches"]:
+		for n: Dictionary in br["nodes"]:
+			if int(talents.get(n["id"], 0)) < int(n["max"]):
+				return false
 	return true
 
 

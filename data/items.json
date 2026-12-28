@@ -3,6 +3,7 @@
   "merge_count": 3,
   "scale": [1.0, 1.7, 2.7, 4.0, 6.0],
   "colors": ["9aa3a8", "4fae5a", "3f86ee", "9a5cf0", "ff9b2e"],
+  "melt": [4, 12, 36, 110, 330],
   "drop_weights": [72, 23, 5],
   "list": {
     "emberblade":  {"slot": "weapon", "glow": "ff7a22", "icon": "sword", "mul": {"damage": 0.08}},

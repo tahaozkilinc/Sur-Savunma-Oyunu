@@ -64,6 +64,7 @@ func _ready() -> void:
 	_base = SaveData.stats(hid)
 	for r: String in level["rules"]:
 		_base = SaveData.apply(_base, [[GameData.modes["mutators"][r], 1]])
+	_base = SaveData.settle(_base)
 	mods = _base
 	gold = int(level["start_gold"]) + int(mods["start_gold"])
 	world = World.new()
@@ -131,7 +132,7 @@ func _process(delta: float) -> void:
 	_run("pads", _tick_pads, dt)
 	_run("fx", fx.tick, dt)
 	guide.tick(dt)
-	if _pending_picks > 0 and not over and _slow <= 0.0:
+	if _pending_picks > 0 and not over and _slow <= 0.0 and not get_tree().paused:
 		_pending_picks -= 1
 		_offer()
 	_run("world", world.tick, dt)
@@ -341,11 +342,16 @@ func roll_powers(n: int) -> Array[String]:
 	var pool: Array[String] = []
 	for id: String in all:
 		var p: Dictionary = all[id]
-		if p.get("hero", hero.id) != hero.id or int(powers.get(id, 0)) >= int(p["max"]):
+		if p.has("extra") or p.get("hero", hero.id) != hero.id or int(powers.get(id, 0)) >= int(p["max"]):
 			continue
 		if p.has("wall_heal") and wall.hp > wall.max_hp * 0.75:
 			continue
 		pool.append(id)
+	if pool.size() < n:
+		# Gucler en ust seviyeye geldi: seviye bosa gitmesin, sinirsiz oduller girer.
+		for id: String in all:
+			if all[id].has("extra") and pool.size() < n:
+				pool.append(id)
 	var out: Array[String] = []
 	while out.size() < n and not pool.is_empty():
 		var sum := 0.0
@@ -379,7 +385,10 @@ func take_power(id: String) -> void:
 	var list: Array = []
 	for k: String in powers:
 		list.append([GameData.powers["list"][k], powers[k]])
-	mods = SaveData.apply(_base, list)
+	mods = SaveData.settle(SaveData.apply(_base, list))
 	hero.refresh(mods, float(p.get("heal", 0.0)))
 	if p.has("wall_heal"):
 		wall.repair(float(p["wall_heal"]))
+	if p.has("gold"):
+		add_gold(int(p["gold"]) + wave * 3)
+		Sfx.play("coin")

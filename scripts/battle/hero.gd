@@ -201,6 +201,9 @@ func tick(dt: float) -> void:
 	position.x = clampf(position.x + _vel.x * dt, BOUNDS.position.x, BOUNDS.end.x)
 	position.z = clampf(position.z + _vel.z * dt, BOUNDS.position.y, BOUNDS.end.y)
 	_collide()
+	# Itilme kahramani saha disina tasimasin.
+	position.x = clampf(position.x, BOUNDS.position.x, BOUNDS.end.x)
+	position.z = clampf(position.z, BOUNDS.position.y, BOUNDS.end.y)
 	# Surun ustunden otomatik ziplama: oyuncu kapi aramak zorunda kalmaz.
 	var near := clampf(1.0 - absf(position.z) / 1.5, 0.0, 1.0)
 	position.y = 0.0 if b.wall.broken else smoothstep(0.0, 1.0, near) * 2.0
@@ -278,13 +281,19 @@ func _fight() -> void:
 		"orb":
 			_model.attack(1.25 * rate)
 			_later(0.2 / rate, func() -> void:
-				for e in b.enemies.nearest_many(position, reach + 1.0, int(stats["shots"])):
-					b.shots.fire("magic_orb", _model.tip("propR", 1.0), e, dmg * _crit_mul(), 17.0, float(stats["splash"]), _was_crit, true))
+				_volley("magic_orb", _model.tip("propR", 1.0), reach + 1.0, dmg, 17.0, float(stats["splash"])))
 		"arrow":
 			_model.attack(1.3 * rate)
 			_later(0.14 / rate, func() -> void:
-				for e in b.enemies.nearest_many(position, reach + 1.0, int(stats["shots"])):
-					b.shots.fire("light_arrow", _model.tip("propL", 0.0), e, dmg * _crit_mul(), 27.0, 0.0, _was_crit, true))
+				_volley("light_arrow", _model.tip("propL", 0.0), reach + 1.0, dmg, 27.0, 0.0))
+
+
+## Hedef sayisi atis sayisindan azsa artan atislar bosa gitmez: ayni hedefe zayif vurur.
+func _volley(kind: String, from: Vector3, reach: float, dmg: float, speed: float, splash: float) -> void:
+	var c := b.enemies.nearest_many(position, reach, int(stats["shots"]))
+	for i in (int(stats["shots"]) if not c.is_empty() else 0):
+		var k := 1.0 if i < c.size() else 0.35
+		b.shots.fire(kind, from, c[i % c.size()], dmg * k * _crit_mul(), speed - 2.5 * (i / c.size()), splash, _was_crit, i < c.size())
 
 
 func _slash(dir: float, dmg: float) -> void:
@@ -295,7 +304,7 @@ func _slash(dir: float, dmg: float) -> void:
 	for e in b.enemies.within(position, r + 0.35):
 		if absf(angle_difference(dir, atan2(e.pos.x - position.x, e.pos.z - position.z))) <= arc * 0.5:
 			b.enemies.hurt(e, dmg * _crit_mul(), position, _was_crit)
-			e.stun = maxf(e.stun, float(stats["stun"]))
+			b.enemies.stun(e, float(stats["stun"]))
 			hit.append(e)
 	on_hit(hit, dmg)
 
@@ -306,6 +315,11 @@ var _was_crit := false
 func _crit_mul() -> float:
 	_was_crit = randf() < float(stats["crit"])
 	return float(stats["crit_power"]) if _was_crit else 1.0
+
+
+## Hedefler ozel guc inmeden oldu: harcanan dolum geri gelir.
+func _refund(part: float) -> void:
+	charge = minf(charge + part * float(stats["special_need"]), float(stats["special_need"]))
 
 
 func _special() -> bool:
@@ -322,7 +336,7 @@ func _special() -> bool:
 					b.world.shake(0.15)
 					for e in b.enemies.within(position, r):
 						b.enemies.hurt(e, dmg / 2.0, position, false, true)
-						e.stun = maxf(e.stun, 0.5))
+						b.enemies.stun(e, 0.5))
 			_later(0.6, func() -> void: b.fx.wave(position, r + 0.8, Color("ffe9a8")))
 		"starfall":
 			var list := b.enemies.nearest_many(position, 11.0, 200)
@@ -333,7 +347,9 @@ func _special() -> bool:
 			for i in int(stats["special_count"]):
 				_later(0.45 + i * 0.11, func() -> void:
 					var c := b.enemies.nearest_many(position, 12.0, 200)
-					if not c.is_empty():
+					if c.is_empty():
+						_refund(1.0 / float(stats["special_count"]))
+					else:
 						var e: EnemySystem.Enemy = c.pick_random()
 						b.shots.fire("magic_orb", e.pos + Vector3(2.5, 11, -1), e, dmg, 26.0, rad))
 		"volley":
@@ -343,6 +359,8 @@ func _special() -> bool:
 			var n := int(stats["special_count"])
 			_later(0.36, func() -> void:
 				var c := b.enemies.nearest_many(position, 11.0, n)
+				if c.is_empty():
+					_refund(1.0)
 				for i in n:
 					if c.is_empty():
 						break

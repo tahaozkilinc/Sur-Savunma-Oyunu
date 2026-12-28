@@ -32,7 +32,7 @@ def bones():
     return b
 
 
-def face(m, brow, z=1.42, y=-.02, r=.335, eye=hexc("3a2a4a")):
+def face(m, brow, z=1.42, y=-.02, r=.335, eye=hexc("3a2a4a"), smile=False):
     m.ball((0, y, z), r, SKIN, "head", scale=(1, .95, .98), seg=22, rings=14, grad=.05)
     for s in (-1, 1):
         m.ball((s * .125, y - .285, z + .0), .062, eye, "head", scale=(.82, .5, 1.25), seg=12, rings=8)
@@ -41,6 +41,8 @@ def face(m, brow, z=1.42, y=-.02, r=.335, eye=hexc("3a2a4a")):
         m.tube([(s * .06, y - .315, z + .105), (s * .125, y - .315, z + .13), (s * .2, y - .275, z + .105)], (.018, .028, .012), brow, "head", seg=8)
         m.ball((s * .33, y + .02, z - .01), .07, SKIN2, "head", scale=(.5, .8, 1), seg=10, rings=6)
         m.ball((s * .2, y - .25, z - .085), .05, hexc("f59a7a"), "head", scale=(1, .35, .7), seg=10, rings=6)
+    if smile:
+        m.tube([(-.075, y - .3, z - .125), (0, y - .308, z - .152), (.075, y - .3, z - .125)], (.008, .017, .008), hexc("9c4a45"), "head", seg=7)
     m.ball((0, y - .33, z - .05), .045, SKIN2, "head", scale=(1, .9, .9), seg=10, rings=6)
 
 
@@ -62,12 +64,12 @@ def arm(m, s, sleeve, fore, glove, r=.12):
     m.ball((s * .47, -.27, .63), .045, glove, "fore" + n, seg=8, rings=6)
 
 
-def cape(m, col, trim, w0=.3, w1=.52, z0=1.12, z1=.2, y0=.2):
+def cape(m, col, trim, w0=.3, w1=.52, z0=1.12, z1=.2, y0=.2, out=.24):
     def at(u, v, off=0.0):
         a = (u - .5) * 2
         w = w0 + (w1 - w0) * v
         fold = .035 * v * C(a * 9)
-        return Vector((a * w, y0 + .24 * v - .15 * a * a * (1 - v * .4) + fold + off, z0 + (z1 - z0) * v - .04 * v * a * a))
+        return Vector((a * w, y0 + out * v - .15 * a * a * (1 - v * .4) + fold + off, z0 + (z1 - z0) * v - .04 * v * a * a))
     def wt(p):
         v = (z0 - p.z) / (z0 - z1)
         k = max(0, min(1, (v - .3) / .4))
@@ -210,9 +212,9 @@ def mage():
         arm(m, s, P, P, SKIN, r=.105)
         m.tube([(s * .47, -.01, .83), (s * .52, -.1, .72), (s * .555, -.19, .6)], (.1, .15, .2), P, "fore" + n, seg=16)
         m.tube([(s * .545, -.172, .63), (s * .562, -.205, .575)], (.195, .215), GOLD, "fore" + n, seg=16)
-    cape(m, PD, GOLD, w0=.22, w1=.42, z0=1.05, z1=.16, y0=.24)
+    cape(m, PD, GOLD, w0=.22, w1=.42, z0=1.05, z1=.2, y0=.27, out=.36)
     # Uzun gumus sac
-    face(m, hexc("cdbfe8"), eye=hexc("4a2390"))
+    face(m, hexc("cdbfe8"), eye=hexc("4a2390"), smile=True)
     m.ball((0, .07, 1.45), .36, HAIR, "head", scale=(1.03, .93, 1), seg=20, rings=12)
     for i in range(9):
         a = math.radians(70 + i * 27.5)
@@ -302,7 +304,7 @@ def ranger():
     m.sheet(lambda u, v: Vector((.2 + (u - .5) * .13 + .2 * v, .22 + .32 * v, 1.13 - .28 * v + .03 * S(v * 7))), 5, 10, .03, OR, lambda p: {"torso": .5, "cape1": .5} if p.y < .33 else {"cape2": .6, "cape1": .4})
     cape(m, GD, OR, w0=.26, w1=.42, z1=.34)
     # Kukuleta ve yuz
-    face(m, HAIR, y=-.07, eye=hexc("245a3c"))
+    face(m, HAIR, y=-.07, eye=hexc("245a3c"), smile=True)
     m.ball((0, .1, 1.48), .385, G, "head", scale=(1.02, 1, 1.0), seg=24, rings=14)
     m.tube([(0, .28, 1.66), (0, .46, 1.68), (.02, .62, 1.56)], (.24, .12, .015), G, "head", seg=14)
     rim = [(S(a) * .355, -.17 - .05 * C(a), 1.45 + C(a) * .375) for a in (math.tau * i / 16 for i in range(17))]

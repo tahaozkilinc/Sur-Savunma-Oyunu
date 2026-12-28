@@ -67,6 +67,12 @@ func tick(dt: float) -> void:
 	for s in list:
 		if s.target and not s.target.dead:
 			s.last = s.target.pos + Vector3.UP * s.target.height * 0.55
+		elif s.target and s.splash <= 0.0:
+			# Hedef yolda oldu: ok yakindaki baska dusmana doner.
+			var other := b.enemies.nearest(s.last, 3.0)
+			if other:
+				s.target = other
+				s.last = other.pos + Vector3.UP * other.height * 0.55
 		var to := s.last - s.p
 		var step := s.speed * dt
 		if to.length() <= step + 0.2:
@@ -90,7 +96,7 @@ func tick(dt: float) -> void:
 						e.slow = maxf(e.slow, s.slow)
 				if s.main:
 					b.hero.on_hit(hit, s.dmg)
-			else:
+			elif not s.target.dead:
 				b.enemies.hurt(s.target, s.dmg, s.from, s.crit)
 				if s.main:
 					b.hero.on_hit([s.target], s.dmg)
