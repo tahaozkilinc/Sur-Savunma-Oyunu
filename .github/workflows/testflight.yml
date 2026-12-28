@@ -1,0 +1,50 @@
+name: TestFlight
+# Elle (Actions > TestFlight > Run workflow) ya da ios/YUKLE.txt degisince calisir.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/bold-sagan-0kwsfz, main]
+    paths: [ios/YUKLE.txt]
+permissions:
+  contents: read
+concurrency: testflight
+jobs:
+  yukle:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apple hazirligi
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          export KEY_PATH="$RUNNER_TEMP/asc.p8"
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH")
+          echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install "pyjwt[crypto]"
+          "$RUNNER_TEMP/v/bin/python" ios/asc.py
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|_rc|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$X" && xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
+      - name: Godot
+        run: |
+          U=https://github.com/godotengine/godot/releases/download/4.5-stable
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$U/Godot_v4.5-stable_macos.universal.zip"
+          curl -fsSLO "$U/Godot_v4.5-stable_export_templates.tpz"
+          unzip -q Godot_v4.5-stable_macos.universal.zip
+          T="$HOME/Library/Application Support/Godot/export_templates/4.5.stable"; mkdir -p "$T"
+          unzip -qj Godot_v4.5-stable_export_templates.tpz templates/ios.zip templates/version.txt -d "$T"
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Derle ve yukle
+        run: ios/export.sh
+      - name: Anahtari sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"

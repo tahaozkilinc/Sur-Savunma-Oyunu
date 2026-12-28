@@ -75,3 +75,7 @@ Fizik ve mantık kurallarını her karede denetleyen hata avcısı:
 ## Web derlemesi
     tools/build_web.sh
 Çıktı build/site klasörüne yazılır. Godot web dışa aktarma şablonları gerekir.
+
+## iOS (TestFlight)
+.github/workflows/testflight.yml oyunu derler ve TestFlight'a yükler. ios/YUKLE.txt içindeki sayıyı artırıp göndermek yeni bir yükleme başlatır.
+Depo ayarlarında ASC_ISSUER_ID, ASC_KEY_ID ve ASC_KEY_P8 gizli kayıtları gerekir. Uygulama kimliği: com.tahaozkilinc.sonfener
