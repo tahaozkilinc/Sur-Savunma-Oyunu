@@ -140,7 +140,12 @@ if ver:
     # En yeni derleme hala isleniyorsa bekle; yoksa eskisi baglanir.
     for _ in range(60):
         builds = get("builds", filter__app=app["id"], sort="-uploadedDate", limit=5, **{"filter__preReleaseVersion.version": short})
-        if not builds or builds[0]["attributes"]["processingState"] != "PROCESSING":
+        try:
+            ups = get("apps/%s/buildUploads" % app["id"], limit=5)
+        except Refused:
+            ups = []
+        busy = any((u["attributes"].get("state") or {}).get("state") == "PROCESSING" for u in ups)
+        if not busy and not (builds and builds[0]["attributes"]["processingState"] == "PROCESSING"):
             break
         time.sleep(30)
     print("Derlemeler:", ", ".join("%s %s" % (b["attributes"]["version"], b["attributes"]["processingState"]) for b in builds))
