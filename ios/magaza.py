@@ -137,7 +137,13 @@ if ver:
             except Exception as e:
                 fails += 1
                 print("::warning::Ekran goruntuleri yuklenemedi (%s): %s" % (loc, e if isinstance(e, Refused) else type(e).__name__))
-    builds = get("builds", filter__app=app["id"], sort="-uploadedDate", limit=5, **{"filter__preReleaseVersion.version": short})
+    # En yeni derleme hala isleniyorsa bekle; yoksa eskisi baglanir.
+    for _ in range(60):
+        builds = get("builds", filter__app=app["id"], sort="-uploadedDate", limit=5, **{"filter__preReleaseVersion.version": short})
+        if not builds or builds[0]["attributes"]["processingState"] != "PROCESSING":
+            break
+        time.sleep(30)
+    print("Derlemeler:", ", ".join("%s %s" % (b["attributes"]["version"], b["attributes"]["processingState"]) for b in builds))
     ready = next((b for b in builds if b["attributes"]["processingState"] == "VALID" and not b["attributes"]["expired"]), None)
     if ready:
         write("derleme %s surume baglandi" % ready["attributes"]["version"], "PATCH", "appStoreVersions/%s/relationships/build" % ver["id"], {"data": {"type": "builds", "id": ready["id"]}})
