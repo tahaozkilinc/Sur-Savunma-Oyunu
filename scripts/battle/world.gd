@@ -73,7 +73,7 @@ func setup(battle: Battle) -> void:
 	add_child(cam)
 	cam.make_current()
 	_blobs = InstPool.create(self, _quad("blob"), 220)
-	_glows = InstPool.create(self, _quad("glow"), 60)
+	_glows = InstPool.create(self, _quad("glow"), 90, true)
 
 
 func _shader_mat(id: String) -> ShaderMaterial:
@@ -144,8 +144,13 @@ func blob(p: Vector3, r: float) -> void:
 	_blobs.add(Transform3D(_blob_basis.scaled_local(Vector3(r * 1.35, 1, r)), Vector3(p.x - r * 0.5, 0.04, p.z + r * 0.16)))
 
 
-func glow(p: Vector3, r: float) -> void:
-	_glows.add(Transform3D((cam.basis * Basis(Vector3.RIGHT, PI / 2)).scaled_local(Vector3(r, 1, r)), p))
+const WARM := Color(1.0, 0.78, 0.35)
+
+
+func glow(p: Vector3, r: float, col := WARM) -> void:
+	var i := _glows.add(Transform3D((cam.basis * Basis(Vector3.RIGHT, PI / 2)).scaled_local(Vector3(r, 1, r)), p))
+	if i >= 0:
+		_glows.multimesh.set_instance_color(i, col)
 
 
 func begin_frame() -> void:
@@ -326,7 +331,7 @@ func shake(amount: float) -> void:
 func _want_focus() -> Vector3:
 	var p := b.hero.position
 	# Suru hep kadrajda tutmak icin kamera kahramani tam takip etmez.
-	return Vector3(clampf(p.x * 0.55, -5, 5), 0, clampf(p.z * 0.75 + 0.6, -6.5, 11))
+	return Vector3(clampf(p.x * 0.78, -8.2, 8.2), 0, clampf(p.z * 0.75 + 0.6, -6.5, 11))
 
 
 func snap_camera() -> void:

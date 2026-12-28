@@ -40,16 +40,19 @@ func _process(_dt: float) -> void:
 	var pad := _pad()
 	var coin := b.coins.nearest_ground(h.position)
 	var foe := b.enemies.nearest(h.position, 60.0)
-	if near and h.position.z > 0.3:
+	var melee: bool = h.cfg["attack"] == "melee"
+	if melee and h.position.z > 0.3 and h.hp < h.max_hp * 0.35:
+		goal = Vector3(h.position.x * 0.8, 0, -3)
+	elif near and h.position.z > 0.3 and not melee:
 		goal = h.position + (h.position - near.pos).normalized() * 3.0
 		if h.hp < h.max_hp * 0.5:
 			goal = Vector3(h.position.x * 0.8, 0, -3)
-	elif pad:
+	elif pad and not (melee and near):
 		goal = pad.center()
 	elif coin and h.hp > h.max_hp * 0.4 and _safe_at(coin.p):
 		goal = coin.p
 	elif foe:
-		goal = foe.pos + Vector3(0, 0, -5.0)
+		goal = foe.pos + Vector3(0, 0, -1.7 if melee else -5.0)
 		goal.z = maxf(goal.z, -2.2)
 	var d := goal - h.position
 	d.y = 0
@@ -58,7 +61,7 @@ func _process(_dt: float) -> void:
 
 
 func _safe_at(p: Vector3) -> bool:
-	return p.z < 0 or b.enemies.nearest(p, 2.2) == null
+	return p.z < 0 or b.hero.cfg["attack"] == "melee" or b.enemies.nearest(p, 2.2) == null
 
 
 func _pad() -> BuildPad:

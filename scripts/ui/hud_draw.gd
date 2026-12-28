@@ -36,15 +36,16 @@ func _draw() -> void:
 		_bar(cam.unproject_position(Vector3(0, 4.3, 0)), 260, 26, k, col)
 	if b.hero.alive:
 		if b.hero.hp < b.hero.max_hp:
-			_bar(cam.unproject_position(b.hero.position + Vector3.UP * 2.5), 110, 14, b.hero.hp / b.hero.max_hp, Color("6fe06a"))
+			_bar(cam.unproject_position(b.hero.position + Vector3.UP * 2.9), 110, 14, b.hero.hp / b.hero.max_hp, Color("6fe06a"))
 	elif not b.over:
 		var c := cam.unproject_position(Hero.HOME + Vector3.UP * 1.0)
 		draw_circle(c, 62, Color(0.1, 0.13, 0.16, 0.65), true, -1, true)
-		draw_arc(c, 62, -PI / 2, -PI / 2 + TAU * (1.0 - b.hero.respawn / float(GameData.hero["respawn_time"])), 40, Color("5fb4ff"), 12, true)
+		draw_arc(c, 62, -PI / 2, -PI / 2 + TAU * (1.0 - b.hero.respawn / float(b.hero.stats["respawn_time"])), 40, Color("5fb4ff"), 12, true)
 		_text(c + Vector2(0, 22), str(ceili(b.hero.respawn)), 64, Color.WHITE, 1.0)
 	for e in b.fx.texts:
 		var l: float = e["l"]
 		_text(cam.unproject_position(e["p"]), e["s"], int(e["z"] * (1.0 + clampf(l - 0.55, 0, 1) * 3.0)), e["c"], clampf(l * 4.0, 0, 1))
+	_special_badge(b.hero)
 	if hud._hurt > 0.0:
 		var a := hud._hurt * 0.35
 		var red := Color(1, 0.1, 0.05, a)
@@ -59,6 +60,29 @@ func _draw() -> void:
 	elif b.guide.show_hand:
 		_hand()
 	_offscreen(cam)
+
+
+## Ozel gucun dolumu: duraklat dugmesinin altinda sinif renginde rozet.
+func _special_badge(h: Hero) -> void:
+	var c := Vector2(80, hud.badge_y)
+	var k := 1.0 - h.special_cd / float(h.stats["special_cooldown"])
+	draw_circle(c, 52, Color(0.09, 0.13, 0.12, 0.72), true, -1, true)
+	draw_circle(c, 40, h.color if k >= 1.0 else h.color.darkened(0.45), true, -1, true)
+	draw_arc(c, 46, -PI / 2, -PI / 2 + TAU * k, 40, Color("ffd23e") if k >= 1.0 else Color(1, 1, 1, 0.85), 9, true)
+	var w := Color.WHITE
+	match h.id:
+		"warrior":
+			draw_line(c + Vector2(-16, 18), c + Vector2(18, -20), w, 9, true)
+			draw_line(c + Vector2(-18, 2), c + Vector2(0, 20), w, 7, true)
+		"mage":
+			var pts := PackedVector2Array()
+			for i in 10:
+				var a := -PI / 2 + i * PI / 5
+				pts.append(c + Vector2(cos(a), sin(a)) * (25.0 if i % 2 == 0 else 11.0))
+			draw_colored_polygon(pts, w)
+		"ranger":
+			draw_line(c + Vector2(-18, 18), c + Vector2(14, -14), w, 6, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(23, -23), c + Vector2(3, -17), c + Vector2(17, -3)]), w)
 
 
 func _text(p: Vector2, s: String, z: int, col: Color, a: float) -> void:

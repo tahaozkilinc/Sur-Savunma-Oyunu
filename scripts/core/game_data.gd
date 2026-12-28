@@ -1,7 +1,7 @@
 extends Node
 ## JSON verilerini ve dil metinlerini yukler. Her yerden GameData ile erisilir.
 
-var hero: Dictionary
+var heroes: Dictionary
 var enemies: Dictionary
 var towers: Dictionary
 var levels: Dictionary
@@ -9,7 +9,7 @@ var show_fps := false
 
 
 func _ready() -> void:
-	hero = _load("hero")
+	heroes = _load("heroes")
 	enemies = _load("enemies")
 	towers = _load("towers")
 	levels = _load("levels")

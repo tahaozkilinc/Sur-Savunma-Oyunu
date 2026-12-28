@@ -82,7 +82,7 @@ func nearest_ground(from: Vector3) -> Coin:
 
 func tick(dt: float) -> void:
 	var h := b.hero.position + Vector3.UP * 0.8
-	var pr := float(GameData.hero["pickup_radius"])
+	var pr := float(b.hero.stats["pickup_radius"])
 	var got := 0
 	var removed := false
 	_turn += 1

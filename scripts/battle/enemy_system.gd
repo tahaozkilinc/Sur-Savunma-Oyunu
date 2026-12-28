@@ -17,6 +17,7 @@ class Enemy:
 	var cd := 0.0
 	var lunge := 0.0
 	var flash := 0.0
+	var stun := 0.0
 	var slot := -1
 	var phase := 0.0
 	var dead := false
@@ -102,7 +103,7 @@ func nearest(from: Vector3, radius: float, wall_first := false) -> Enemy:
 		var dx := e.pos.x - from.x
 		var dz := e.pos.z - from.z
 		var d := dx * dx + dz * dz
-		if d > r2:
+		if d > r2 or e.dead:
 			continue
 		var score := e.pos.z if wall_first else d
 		if score < bd:
@@ -111,13 +112,38 @@ func nearest(from: Vector3, radius: float, wall_first := false) -> Enemy:
 	return best
 
 
-func hurt(e: Enemy, dmg: float, from: Vector3) -> void:
+func within(from: Vector3, radius: float) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	for e in list:
+		var dx := e.pos.x - from.x
+		var dz := e.pos.z - from.z
+		var r := radius + e.radius * 0.5
+		if not e.dead and dx * dx + dz * dz < r * r:
+			out.append(e)
+	return out
+
+
+func nearest_many(from: Vector3, radius: float, count: int) -> Array[Enemy]:
+	if count == 1:
+		var single: Array[Enemy] = []
+		var one := nearest(from, radius)
+		if one:
+			single.append(one)
+		return single
+	var out := within(from, radius)
+	out.sort_custom(func(x: Enemy, y: Enemy) -> bool: return x.pos.distance_squared_to(from) < y.pos.distance_squared_to(from))
+	if out.size() > count:
+		out.resize(count)
+	return out
+
+
+func hurt(e: Enemy, dmg: float, from: Vector3, crit := false) -> void:
 	if e.dead:
 		return
 	e.hp -= dmg
 	e.flash = 1.0
 	var c := e.pos + Vector3.UP * e.height * 0.6
-	b.fx.text(e.pos + Vector3.UP * (e.height + 0.2), str(int(dmg)), Color("fff6d8"), 38 if dmg < 20 else 48)
+	b.fx.text(e.pos + Vector3.UP * (e.height + 0.2), str(int(dmg)), Color("ffb02e") if crit else Color("fff6d8"), 58 if crit else (38 if dmg < 20 else 48))
 	b.fx.spark(c + (from - e.pos).normalized() * e.radius * 0.6, 0.9)
 	if e.hp <= 0.0:
 		_die(e, from)
@@ -151,6 +177,9 @@ func tick(dt: float) -> void:
 
 func _move(e: Enemy, dt: float) -> void:
 	e.cd = maxf(e.cd - dt, 0.0)
+	if e.stun > 0.0:
+		e.stun -= dt
+		return
 	var speed := float(e.cfg["speed"])
 	var target := e.pos
 	var face := Vector3.ZERO

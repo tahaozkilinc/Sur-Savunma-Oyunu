@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Son Fener"
-run/main_scene="res://scenes/battle.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 boot_splash/bg_color=Color(0.16, 0.3, 0.2, 1)
 boot_splash/show_image=false
@@ -11,6 +11,7 @@ boot_splash/show_image=false
 [autoload]
 
 GameData="*res://scripts/core/game_data.gd"
+SaveData="*res://scripts/core/save_data.gd"
 
 [display]
 

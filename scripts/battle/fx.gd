@@ -13,7 +13,65 @@ var _shard_pool: InstPool
 var _spark_pool: InstPool
 
 
+const WAVES := 10
+
+var _waves: Array[MeshInstance3D] = []
+var _wave_t := PackedFloat32Array()
+var _wave_len := PackedFloat32Array()
+var _wave_i := 0
+
+
+## Genisleyen isik halkasi.
+func wave(pos: Vector3, radius: float, col: Color) -> void:
+	_wave(Vector3(pos.x, 0.12, pos.z), 0.0, radius, 7.0, col, 0.0, 0.38)
+
+
+## Kilic yayi; arc 2*PI'den buyukse tam donus.
+func slash(pos: Vector3, yaw: float, radius: float, arc: float, col: Color) -> void:
+	_wave(pos, yaw, radius, arc, col, 1.0, 0.24)
+
+
+func _wave(pos: Vector3, yaw: float, radius: float, arc: float, col: Color, is_slash: float, length: float) -> void:
+	var m := _waves[_wave_i]
+	var sm := m.material_override as ShaderMaterial
+	m.position = pos
+	m.rotation.y = yaw
+	m.scale = Vector3(radius, 1, radius)
+	m.visible = true
+	sm.set_shader_parameter("tint", col)
+	sm.set_shader_parameter("arc", arc)
+	sm.set_shader_parameter("slash", is_slash)
+	sm.set_shader_parameter("t", 0.02)
+	_wave_t[_wave_i] = 0.0
+	_wave_len[_wave_i] = length
+	_wave_i = (_wave_i + 1) % WAVES
+
+
+func _tick_waves(dt: float) -> void:
+	for i in WAVES:
+		if not _waves[i].visible:
+			continue
+		_wave_t[i] += dt / _wave_len[i]
+		if _wave_t[i] >= 1.0:
+			_waves[i].visible = false
+		else:
+			(_waves[i].material_override as ShaderMaterial).set_shader_parameter("t", _wave_t[i])
+
+
 func _ready() -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2(2, 2)
+	for i in WAVES:
+		var m := MeshInstance3D.new()
+		m.mesh = q
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://shaders/wave.gdshader")
+		m.material_override = sm
+		m.visible = false
+		add_child(m)
+		_waves.append(m)
+	_wave_t.resize(WAVES)
+	_wave_len.resize(WAVES)
 	_shard_pool = InstPool.create(self, GameData.model_mesh("shard"), MAX_SHARDS, true, false, false)
 	_puff_pool = InstPool.create(self, GameData.model_mesh("puff"), 70, true)
 	_spark_pool = InstPool.create(self, GameData.model_mesh("spark"), 60, false, false, false)
@@ -21,6 +79,7 @@ func _ready() -> void:
 
 func prewarm(pos: Vector3) -> void:
 	burst(pos - Vector3.UP * 3.0, Color.WHITE, 1)
+	slash(pos - Vector3.UP * 3.0, 0.0, 1.0, 1.0, Color.WHITE)
 	spark(pos - Vector3.UP * 3.0)
 	puff(pos - Vector3.UP * 3.0, 1)
 
@@ -62,6 +121,7 @@ func text(pos: Vector3, s: String, col: Color, size := 40) -> void:
 
 
 func tick(dt: float) -> void:
+	_tick_waves(dt)
 	_shard_pool.begin()
 	for e in shards:
 		e["l"] -= dt

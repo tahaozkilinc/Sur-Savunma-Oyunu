@@ -37,7 +37,7 @@ func _pick() -> Vector3:
 		if first.active and b.gold >= first.remaining() and b.enemies.alive_count() == 0:
 			return first.center() + Vector3.UP * 3.0
 		var e := b.enemies.nearest(b.hero.position, 60.0)
-		if e and e.pos.distance_to(b.hero.position) > float(GameData.hero["range"]):
+		if e and e.pos.distance_to(b.hero.position) > maxf(float(b.hero.stats["range"]), 5.0):
 			return e.pos + Vector3.UP * e.height
 		var c := b.coins.nearest_ground(b.hero.position)
 		if c and b.enemies.alive_count() == 0:

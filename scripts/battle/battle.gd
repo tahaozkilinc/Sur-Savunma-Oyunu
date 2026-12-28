@@ -64,6 +64,10 @@ func _ready() -> void:
 	add_child(shots)
 	hero = Hero.new()
 	hero.b = self
+	hero.id = SaveData.hero
+	for a in args:
+		if a.begins_with("--hero="):
+			hero.id = a.trim_prefix("--hero=")
 	add_child(hero)
 	for p: Dictionary in level["pads"]:
 		var pad := BuildPad.new()
@@ -229,5 +233,10 @@ func _finish(won: bool) -> void:
 		if r >= float(level["stars"]["three_wall"]) and hero.falls == 0:
 			stars = 3
 		coins.collect_all()
+	if won:
+		hero.cheer()
+	var ember := SaveData.reward(won, stars, kills)
+	SaveData.ember += ember
+	SaveData.store()
 	finished.emit(won, stars)
-	hud.show_result(won, stars)
+	hud.show_result(won, stars, ember)

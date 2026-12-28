@@ -10,6 +10,7 @@ var _draw: HudDraw
 var _gold: Label
 var _gold_box: PanelContainer
 var _wave: Label
+var badge_y := 200.0
 var _bump := 0.0
 var _hurt := 0.0
 var _touch := -1
@@ -60,8 +61,9 @@ func _ready() -> void:
 	p.position = Vector2(28, top)
 	p.pressed.connect(func() -> void: _set_pause(true))
 	_root.add_child(p)
+	badge_y = top + 172
 	_fps = label("", 34)
-	_fps.position = Vector2(32, top + 108)
+	_fps.position = Vector2(150, top + 104)
 	_root.add_child(_fps)
 
 
@@ -271,8 +273,11 @@ func _set_pause(on: bool) -> void:
 	var items := [
 		["RESUME", Color("4fae5a"), func() -> void: _set_pause(false)],
 		["RESTART", Color("d98a3a"), _restart],
+		["HEROES", Color("8a5fd0"), _to_menu],
 		["LANGUAGE", Color("4b86cf"), func() -> void:
 			TranslationServer.set_locale("en" if TranslationServer.get_locale().begins_with("tr") else "tr")
+			SaveData.locale = TranslationServer.get_locale().left(2)
+			SaveData.store()
 			_reopen()],
 		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void:
 			GameData.show_fps = not GameData.show_fps
@@ -289,12 +294,17 @@ func _reopen() -> void:
 	_set_pause(true)
 
 
+func _to_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred("res://scenes/menu.tscn")
+
+
 func _restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene.call_deferred()
 
 
-func show_result(won: bool, stars: int) -> void:
+func show_result(won: bool, stars: int, ember: int) -> void:
 	_release()
 	await get_tree().create_timer(1.6).timeout
 	var v := _panel()
@@ -306,9 +316,36 @@ func show_result(won: bool, stars: int) -> void:
 	_title(v, tr("WIN" if won else "LOSE"))
 	_title(v, "%s %d:%02d\n%s %d\n%s %d%%" % [tr("STAT_TIME"), int(b.time) / 60, int(b.time) % 60,
 		tr("STAT_KILLS"), b.kills, tr("STAT_WALL"), roundi(b.wall.hp / b.wall.max_hp * 100)], 46)
+	var er := HBoxContainer.new()
+	er.alignment = BoxContainer.ALIGNMENT_CENTER
+	er.add_theme_constant_override("separation", 14)
+	var ei := EmberIcon.new()
+	ei.custom_minimum_size = Vector2(70, 70)
+	er.add_child(ei)
+	er.add_child(label("+%d" % ember, 62, Color("ffb24a")))
+	v.add_child(er)
+	var hb := button(tr("HEROES"), Color("4b86cf"))
+	hb.pressed.connect(_to_menu)
+	v.add_child(hb)
 	var bt := button(tr("AGAIN"), Color("4fae5a"))
 	bt.pressed.connect(_restart)
 	v.add_child(bt)
+
+
+## Kor: alev bicimli kalici para simgesi.
+class EmberIcon:
+	extends Control
+	func _draw() -> void:
+		var c := size / 2
+		var r := minf(c.x, c.y)
+		for l: Array in [[1.0, Color("d9402a")], [0.72, Color("ff8a2b")], [0.42, Color("ffe27a")]]:
+			var pts := PackedVector2Array()
+			for i in 24:
+				var a := TAU * i / 24
+				var k: float = r * float(l[0])
+				var up := maxf(-cos(a + PI), 0.0)
+				pts.append(c + Vector2(sin(a) * k * 0.78 * (1.0 - up * up * 0.45), r * (1.0 - float(l[0])) * 0.7 - cos(a) * k * (0.72 + up * 0.28) + r * 0.05))
+			draw_colored_polygon(pts, l[1])
 
 
 class CoinIcon:

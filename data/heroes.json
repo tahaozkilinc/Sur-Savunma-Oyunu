@@ -1,0 +1,53 @@
+{
+  "order": ["warrior", "mage", "ranger"],
+  "warrior": {
+    "model": "warrior", "color": "3f86ee",
+    "attack": "melee", "special": "whirl",
+    "stats": {
+      "hp": 170, "damage": 17, "attack_interval": 0.55, "range": 2.9, "arc": 150,
+      "speed": 6.3, "pickup_radius": 2.1, "armor": 0.35, "stun": 0.0,
+      "special_cooldown": 8.0, "special_radius": 3.8, "special_power": 2.6
+    },
+    "mastery": [
+      {"level": 5, "add": {"arc": 70, "range": 0.4}},
+      {"level": 10, "add": {"stun": 0.35, "special_radius": 0.8}},
+      {"level": 15, "add": {"armor": 0.15, "special_cooldown": -2.5}}
+    ]
+  },
+  "mage": {
+    "model": "mage", "color": "9a5cf0",
+    "attack": "orb", "special": "starfall",
+    "stats": {
+      "hp": 85, "damage": 13, "attack_interval": 0.8, "range": 6.6, "splash": 1.5,
+      "speed": 5.9, "pickup_radius": 2.4, "armor": 0.0, "shots": 1,
+      "special_cooldown": 10.0, "special_radius": 2.2, "special_power": 1.7, "special_count": 5
+    },
+    "mastery": [
+      {"level": 5, "add": {"splash": 0.6}},
+      {"level": 10, "add": {"shots": 1}},
+      {"level": 15, "add": {"special_count": 3, "special_cooldown": -2.0}}
+    ]
+  },
+  "ranger": {
+    "model": "ranger", "color": "3db36c",
+    "attack": "arrow", "special": "volley",
+    "stats": {
+      "hp": 105, "damage": 10, "attack_interval": 0.4, "range": 7.8, "crit": 0.12,
+      "speed": 6.9, "pickup_radius": 2.1, "armor": 0.0, "shots": 1,
+      "special_cooldown": 8.0, "special_power": 1.8, "special_count": 9
+    },
+    "mastery": [
+      {"level": 5, "add": {"crit": 0.18}},
+      {"level": 10, "add": {"shots": 1}},
+      {"level": 15, "add": {"special_count": 6, "special_cooldown": -2.0}}
+    ]
+  },
+  "shared": {"regen_delay": 3.0, "regen_per_sec": 14, "respawn_time": 5.0},
+  "upgrades": {
+    "order": ["hp", "damage", "speed", "pickup_radius"],
+    "max": 10,
+    "cost_base": 20, "cost_growth": 1.32,
+    "per_level": {"hp": 0.10, "damage": 0.09, "speed": 0.025, "pickup_radius": 0.08}
+  },
+  "rewards": {"per_kill": 0.25, "win": 40, "per_star": 15}
+}
