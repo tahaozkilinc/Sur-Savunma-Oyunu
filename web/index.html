@@ -37,6 +37,11 @@ h1{margin:0;font-size:46px;line-height:1.05}
     if (!r.ok) throw new Error(packed + ' ' + r.status);
     return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': 'application/wasm'}});
   };
+  // Sekme arkaya gidince ses sussun; arama ya da kilit sonrasi ilk dokunusta geri gelsin.
+  const Ctx = window.AudioContext || window.webkitAudioContext, sounds = [];
+  if (Ctx) window.AudioContext = class extends Ctx { constructor(o) { super(o); sounds.push(this); } };
+  document.addEventListener('visibilitychange', () => sounds.forEach(c => document.hidden ? c.suspend() : c.resume()));
+  for (const t of ['touchend', 'mousedown']) addEventListener(t, () => sounds.forEach(c => c.state !== 'running' && c.resume()), true);
   const missing = Engine.getMissingFeatures({threads: false});
   if (missing.length) fail(missing.join(', '));
   else if (!window.DecompressionStream) fail('iOS 16.4+');

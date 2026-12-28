@@ -84,6 +84,13 @@ static func make(p: Dictionary) -> Dictionary:
 		if n < int(pad.get("from", 1)):
 			continue
 		var c := pad.duplicate()
+		if pad.has("road"):
+			# Yol kenari: yeri haritaya gore degisir (tools/place_pads.py secer).
+			var spots: Array = data["roadside"][lv["map"]]
+			if int(pad["road"]) >= spots.size():
+				continue
+			var spot: Array = spots[int(pad["road"])]
+			c.merge({"x": spot[0], "z": spot[1], "upgrade_dx": spot[2]})
 		if pad.has("becomes") and n >= int(pad["becomes"][1]):
 			c["type"] = pad["becomes"][0]
 		if mode == "bosses" and c.has("after_wave"):

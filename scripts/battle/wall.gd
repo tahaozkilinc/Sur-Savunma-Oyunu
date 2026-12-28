@@ -43,8 +43,19 @@ func hurt(dmg: float, x: float) -> void:
 	_shake = 1.0
 	b.fx.burst(Vector3(x, 0.8, 0.3), Color("a06a42"), 2, 0.8)
 	b.world.shake(0.04 + dmg * 0.006)
+	Sfx.play("wall")
 	_update()
 	if hp <= 0.0:
+		if b.offer_revive() or get_tree().paused:
+			hp = 1.0   # karar beklenirken ayni karedeki diger vuruslar yikmasin
+			return
+		fall()
+
+
+func fall() -> void:
+	if not broken:
+		hp = 0.0
+		Sfx.play("boom", 4.0, 0.6)
 		broken = true
 		_gate_bad.visible = false
 		b.world.shake(0.8)

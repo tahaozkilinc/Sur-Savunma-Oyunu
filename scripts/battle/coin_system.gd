@@ -144,6 +144,7 @@ func tick(dt: float) -> void:
 		list = list.filter(func(c: Coin) -> bool: return c.state != 9)
 	if got > 0:
 		b.add_gold(got)
+		Sfx.play("coin")
 		b.fx.text(h + Vector3.UP * 1.0, "+%d" % got, Color("ffd23e"), 44)
 
 

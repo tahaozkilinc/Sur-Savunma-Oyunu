@@ -75,6 +75,7 @@ func _ready() -> void:
 	layer.add_child(_shine)
 	get_viewport().size_changed.connect(_resize, CONNECT_DEFERRED)
 	add_child(Quality.new())
+	Sfx.music("menu")
 	_resize()
 	_band = _want_band()
 
@@ -240,6 +241,7 @@ func _process(dt: float) -> void:
 			_heroes[i].process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
 		if not on:
 			continue
+		_heroes[i].dress(_outfit())
 		_heroes[i].set_run(0.0, dt)
 		_heroes[i].rotation.y = -0.25 + sin(_t * 0.6) * 0.18
 	var col := Color(GameData.heroes[_order[_index]]["color"])
@@ -255,7 +257,18 @@ func _process(dt: float) -> void:
 	_embers.end()
 
 
+## Takili esyalar; ekipman sayfasinda secilen parca uzerinde denenir.
+func _outfit() -> Dictionary:
+	if tab != "items" or _picked == "":
+		return SaveData.equip
+	var eq := SaveData.equip.duplicate()
+	eq[SaveData.slot_of(_picked)] = _picked
+	return eq
+
+
 func _input(ev: InputEvent) -> void:
+	if Shop.busy:
+		return
 	if not (ev is InputEventScreenTouch or ev is InputEventScreenDrag or ev is InputEventMouse):
 		return
 	if not (ev is InputEventMouseMotion) or (ev as InputEventMouseMotion).button_mask != 0:
@@ -283,6 +296,7 @@ func select(i: int) -> void:
 		return
 	_index = i
 	_heroes[i].special()
+	Sfx.play("swing")
 	SaveData.hero = _order[i]
 	SaveData.store()
 	rebuild()
@@ -512,6 +526,8 @@ func _home() -> void:
 		_host.add_child(ar)
 	var side_y := _safe().x + 330
 	_side("gift", "SIDE_GIFT", Color("e8573f"), side_y, SaveData.first_today("gift"), _gift)
+	if Shop.open():
+		_side("chest", "SIDE_SHOP", Color("e0a01f"), side_y, Shop.ads_left("ember") > 0, _shop, true)
 	if SaveData.mode_open("daily"):
 		_side("sun", "SIDE_DAILY", Color(GameData.modes["daily"]["color"]), side_y + 190, SaveData.first_today("daily"), play.bind("daily"))
 	var v := VBoxContainer.new()
@@ -574,9 +590,9 @@ func _center(c: Control) -> Control:
 
 
 ## Ana ekranin sag kenarindaki kare dugme.
-func _side(icon: String, label: String, col: Color, y: float, news: bool, f: Callable) -> void:
+func _side(icon: String, label: String, col: Color, y: float, news: bool, f: Callable, left := false) -> void:
 	var bt := UiKit.button("", col, 40, Vector2(132, 132))
-	bt.position = Vector2(_root.size.x - 160, y)
+	bt.position = Vector2(28 if left else _root.size.x - 160, y)
 	bt.size = Vector2(132, 132)
 	var ic := Icon.make(icon, 82)
 	ic.position = Vector2(25, 20)
@@ -643,6 +659,9 @@ func _settings() -> void:
 			Quality.reset()],
 		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps],
 	]
+	v.add_child(UiKit.sound_row(func() -> void:
+		Sfx.music("menu")
+		_settings()))
 	for it: Array in items:
 		var bt := UiKit.button(tr(it[0]), it[1], 48, Vector2(0, 124))
 		bt.pressed.connect(func() -> void:
@@ -654,6 +673,54 @@ func _settings() -> void:
 	var cl := UiKit.button(tr("GO_ON"), UiKit.YELLOW, 52, Vector2(0, 130))
 	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
 	v.add_child(cl)
+
+
+## Magaza: izle kazan ve paketler. Hepsi yer tutucu (scripts/core/shop.gd).
+func _shop() -> void:
+	var v := _open_popup(tr("SHOP"))
+	v.add_theme_constant_override("separation", 16)
+	v.add_child(UiKit.wrap(UiKit.text(tr("SHOP_NOTE"), 30, Color("b0563c")), true))
+	for place: String in ["ember", "item"]:
+		var left := Shop.ads_left(place)
+		var c: Dictionary = Shop.cfg["ads"][place]
+		var what := "+%d %s" % [int(c.get("ember", 0)), tr("EMBER")] if c.has("ember") else tr("AD_ITEM")
+		_offer(v, "flame" if c.has("ember") else "gift", Color("4b86cf"), what, tr("AD_LEFT") % left, tr("WATCH"), left > 0, func() -> void:
+			Shop.watch(place, func(ok: bool) -> void:
+				if ok:
+					_reward(tr("SHOP"), SaveData.ad_reward(place))))
+	for p: Dictionary in Shop.cfg["products"]:
+		var on := Shop.can_buy(p)
+		_offer(v, p["icon"], Color(p["color"]), tr("B_" + p["id"]), tr("BD_" + p["id"]), Shop.price(p) if on else tr("OWNED"), on, func() -> void:
+			Shop.buy(p, func(g: Dictionary) -> void:
+				Sfx.play("buy")
+				if int(g["ember"]) > 0 or not (g["loot"] as Array).is_empty():
+					_reward(tr("SHOP"), g)
+				else:
+					rebuild()
+					_shop()))
+	var cl := UiKit.button(tr("GO_ON"), UiKit.YELLOW, 48, Vector2(0, 112))
+	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
+	v.add_child(cl)
+
+
+func _offer(v: VBoxContainer, icon: String, col: Color, title: String, note: String, action: String, on: bool, f: Callable) -> void:
+	var card := UiKit.card(UiKit.SAND, 30, 6)
+	v.add_child(card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	card.add_child(row)
+	row.add_child(_center(UiKit.badge(icon, 96, col)))
+	var tx := VBoxContainer.new()
+	tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.alignment = BoxContainer.ALIGNMENT_CENTER
+	tx.add_theme_constant_override("separation", -4)
+	row.add_child(tx)
+	tx.add_child(UiKit.wrap(UiKit.text(title, 38)))
+	tx.add_child(UiKit.wrap(UiKit.text(note, 30, Color("7a5f55"))))
+	var bt := UiKit.button(action, UiKit.GREEN if on else Color("a99c88"), 34, Vector2(216, 96))
+	bt.disabled = not on
+	bt.pressed.connect(f, CONNECT_DEFERRED)
+	row.add_child(_center(bt))
 
 
 func _gift() -> void:
@@ -670,6 +737,7 @@ func _gift() -> void:
 
 func _reward(title: String, g: Dictionary) -> void:
 	rebuild()
+	Sfx.play("level")
 	_heroes[_index].special()
 	var v := _open_popup(title)
 	var row := HBoxContainer.new()
@@ -995,6 +1063,8 @@ func _items_page() -> void:
 	wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wb.pressed.connect(func() -> void:
 		SaveData.wear(_picked)
+		Sfx.play("equip")
+		_heroes[_index].special()
 		rebuild(), CONNECT_DEFERRED)
 	br.add_child(wb)
 	var ok := SaveData.can_merge(_picked)
@@ -1004,6 +1074,7 @@ func _items_page() -> void:
 		var out := SaveData.merge(_picked)
 		if out:
 			_picked = out
+			Sfx.play("merge")
 			_heroes[_index].special()
 			rebuild(), CONNECT_DEFERRED)
 	br.add_child(mb)

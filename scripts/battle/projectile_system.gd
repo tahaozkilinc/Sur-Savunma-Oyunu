@@ -81,6 +81,8 @@ func tick(dt: float) -> void:
 					b.fx.puff(s.last, 4, 1.2, Color("8a7a80"))
 				b.fx.spark(s.last, 1.8)
 				b.world.shake(0.04)
+				if s.kind == "bomb" or s.kind == "magic_orb":
+					Sfx.play("boom", -4.0 if s.kind == "bomb" else -9.0, 1.0 if s.kind == "bomb" else 1.5)
 				var hit := b.enemies.within(s.last, s.splash)
 				for e in hit:
 					b.enemies.hurt(e, s.dmg, s.from, s.crit, s.kind == "bomb")

@@ -150,6 +150,7 @@ func tick(dt: float) -> void:
 		if n > 0:
 			paid += n
 			b.gold -= n
+			Sfx.play("coin", -6.0, 0.8 + 0.4 * float(paid) / c)
 			b.coins.pay(b.hero.position + Vector3.UP, center() + Vector3.UP * 0.1)
 			if remaining() <= 0:
 				_complete()
@@ -192,6 +193,7 @@ func _complete() -> void:
 				b.add_child(tower)
 				b.towers.append(tower)
 			tower.set_level(built)
+			Sfx.play("build" if built == 1 else "upgrade", 0.0, 1.0 + 0.06 * (built - 1))
 			b.fx.text(position + Vector3.UP * 4.2, tr("W%d" % built), Color("ffe08a"), 56)
 			b.fx.wave(position, 3.2, Color("ffd23e"))
 			b.fx.spark(position + Vector3.UP * 2.0, 4.0)
@@ -205,8 +207,10 @@ func _complete() -> void:
 			b.add_child(a)
 			b.archers.append(a)
 			built += 1
+			Sfx.play("build", 0.0, 1.2)
 			b.fx.spark(position + Vector3.UP, 2.0)
 		"repair":
+			Sfx.play("repair")
 			b.wall.repair(float(GameData.towers["repair"]["heal"]) * float(b.mods["repair"]))
 	_appear = 0.3
 	_refresh()

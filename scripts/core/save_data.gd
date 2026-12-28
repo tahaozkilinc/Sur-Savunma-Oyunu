@@ -18,6 +18,10 @@ var days := {}          # {"gift": "2026-01-31", ...} gunluk oduller
 var chests := {}        # {"green_valley:0": 1}
 var last := 1           # haritada secili bolum
 var locale := ""
+var owned := {}         # {"no_ads": 1} tek seferlik satin almalar
+var ads := {}           # {"day": "2026-01-31", "ember": 2} bugun izlenen reklamlar
+var sound := true
+var music := true
 var fast := false       # sabit dusuk grafik kalitesi
 var enabled := true     # test botu kayda dokunmaz
 
@@ -44,6 +48,12 @@ func _read(path: String) -> bool:
 		hero = "warrior"
 	locale = str(d.get("locale", ""))
 	fast = bool(d.get("fast", false))
+	sound = bool(d.get("sound", true))
+	music = bool(d.get("music", true))
+	owned = {}
+	for k: String in _dict(d, "owned"):
+		owned[k] = 1
+	ads = _dict(d, "ads")
 	account_xp = maxi(int(d.get("account_xp", 0)), 0)
 	upgrades = {}
 	var up := _dict(d, "upgrades")
@@ -100,7 +110,8 @@ func store() -> void:
 		push_warning("Kayit yazilamadi: %s" % FileAccess.get_open_error())
 		return
 	f.store_string(JSON.stringify({"version": VERSION, "ember": ember, "hero": hero, "upgrades": upgrades, "items": items,
-		"equip": equip, "talents": talents, "account_xp": account_xp, "stars": stars, "best": best, "days": days, "chests": chests, "last": last, "locale": locale, "fast": fast}))
+		"equip": equip, "talents": talents, "account_xp": account_xp, "stars": stars, "best": best, "days": days, "chests": chests, "last": last, "locale": locale, "fast": fast,
+		"sound": sound, "music": music, "owned": owned, "ads": ads}))
 	f.close()
 
 
@@ -371,6 +382,38 @@ func _receive(k: String) -> void:
 	add_item(k)
 	if not equip.has(slot_of(k)):
 		equip[slot_of(k)] = k
+
+
+# ------------------------------------------------------------- reklam ve magaza
+func ads_seen(place: String) -> int:
+	return int(ads.get(place, 0)) if ads.get("day", "") == Stage.today() else 0
+
+
+func count_ad(place: String) -> void:
+	if ads.get("day", "") != Stage.today():
+		ads = {"day": Stage.today()}
+	ads[place] = int(ads.get(place, 0)) + 1
+	store()
+
+
+## Magazadaki "izle kazan" odulu.
+func ad_reward(place: String) -> Dictionary:
+	var c: Dictionary = Shop.cfg["ads"][place]
+	var list: Array[String] = []
+	for i in int(c.get("items", 0)):
+		list.append(roll_item())
+	return _give(int(c.get("ember", 0)), list)
+
+
+func receive_product(p: Dictionary) -> Dictionary:
+	if p.get("once", false):
+		owned[p["id"]] = 1
+	return _give(int(p.get("ember", 0)), [_item_of(int(p["rarity"]))] if p.has("rarity") else [])
+
+
+func add_ember(n: int) -> void:
+	ember += n
+	store()
 
 
 # ------------------------------------------------------------- savas sonu

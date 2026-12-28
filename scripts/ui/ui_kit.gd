@@ -50,6 +50,7 @@ static func button(t: String, col: Color, px := 50, size := Vector2(0, 120)) -> 
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		bt.add_theme_color_override(c, Color.WHITE)
 	paint(bt, col)
+	bt.pressed.connect(Sfx.play.bind("tap"))
 	bt.button_down.connect(func() -> void:
 		bt.pivot_offset = bt.size / 2
 		bt.scale = Vector2.ONE * 0.95)
@@ -138,3 +139,19 @@ class Pips:
 			var r := Rect2(x0 + i * w + 3, 2, w - 6, size.y - 4)
 			draw_rect(r, INK)
 			draw_rect(r.grow(-3), col if i < on else Color("bba98a"))
+
+
+## Ses ve muzik anahtarlari yan yana. after: durum degisince pencereyi yenile.
+static func sound_row(after: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	for k: String in ["sound", "music"]:
+		var on: bool = SaveData.get(k)
+		var bt := button(TranslationServer.translate(k.to_upper() + ("_ON" if on else "_OFF")), GREEN if on else Color("a99c88"), 44, Vector2(0, 118))
+		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bt.pressed.connect(func() -> void:
+			SaveData.set(k, not on)
+			SaveData.store()
+			after.call(), CONNECT_DEFERRED)
+		row.add_child(bt)
+	return row

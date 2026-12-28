@@ -1,0 +1,17 @@
+{
+  "sandbox": true,
+  "ad_seconds": 4,
+  "revive_wall": 0.5,
+  "ads": {
+    "revive": {"per_day": 5},
+    "double": {"per_day": 10},
+    "ember": {"per_day": 3, "ember": 40},
+    "item": {"per_day": 1, "items": 1}
+  },
+  "products": [
+    {"id": "starter", "icon": "gift", "color": "e8573f", "once": true, "ember": 300, "rarity": 2, "price": {"tr": "59,99 TL", "en": "$1.99"}},
+    {"id": "no_ads", "icon": "check", "color": "4fae5a", "once": true, "price": {"tr": "149,99 TL", "en": "$4.99"}},
+    {"id": "ember_s", "icon": "flame", "color": "ff8a2b", "ember": 250, "price": {"tr": "39,99 TL", "en": "$0.99"}},
+    {"id": "ember_l", "icon": "flame", "color": "9a5cf0", "ember": 1500, "price": {"tr": "179,99 TL", "en": "$4.99"}}
+  ]
+}

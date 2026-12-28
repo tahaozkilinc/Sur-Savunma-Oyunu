@@ -6,9 +6,9 @@ const YAW := -0.5
 const PITCH := 0.92
 const DIST := 34.0
 const FOV := 36.0
-const EXTENT := 64.0
+const EXTENT := 76.0
 const SOLID := {"lantern_tower": 2.0, "cottage_1": 1.7, "cottage_2": 1.7, "well": 0.9, "hay": 0.7, "barrel": 0.55, "lamp_post": 0.15}
-const CENTER := Vector2(0, 2)
+const CENTER := Vector2(0, 8)
 
 var b: Battle
 var cam: Camera3D
@@ -68,7 +68,7 @@ func setup(battle: Battle) -> void:
 	_scenery()
 	var plane := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2.ONE * 100.0
+	pm.size = Vector2.ONE * 130.0
 	plane.mesh = pm
 	var gm := _shader_mat("ground")
 	gm.set_shader_parameter("base_tex", _bake_vp.get_texture())
@@ -334,18 +334,19 @@ func _scenery() -> void:
 		_place("cliff", x, -27.0 + rng.randf_range(-1, 1), 0, 1.0)
 	_place("cliff", 27, -12, -80)
 	_place("cliff", 29, 6, -90)
+	_place("cliff", 29, 26, -85)
 	_place("cliff", -29, -14, 80)
 	var want := (look["trees"] as Dictionary).duplicate()
 	want.merge({"rock": 22, "bush": 34})
 	want.merge(look["tufts"])
 	for id: String in want:
 		var big := id.begins_with("tree") or id == "rock"
-		var left: int = want[id]
+		var left := roundi(float(want[id]) * 1.2)
 		for tries in 4000:
 			if left == 0:
 				break
-			var p := Vector3(rng.randf_range(-23, 23), 0, rng.randf_range(-23, 32))
-			if big and absf(p.x) < 11.5 and p.z > -21 and p.z < 17:
+			var p := Vector3(rng.randf_range(-23, 23), 0, rng.randf_range(-23, 44))
+			if big and absf(p.x) < 11.5 and p.z > -21 and p.z < 25:
 				continue
 			if absf(p.z) < 1.4 or _road_dist(p) < (3.6 if big else 2.3):
 				continue
@@ -391,7 +392,7 @@ func _want_focus() -> Vector3:
 	# Suru hep kadrajda tutmak icin kamera kahramani tam takip etmez.
 	# Kahraman ekranin ortasinin biraz ustunde durur: basparmak onu ortmez.
 	var lead := screen_dir(b.hero.move) * 1.7
-	return Vector3(clampf(p.x * 0.8 + lead.x, -8.6, 8.6), 0, clampf(p.z * 0.82 + 1.9 + lead.z, -5.5, 13))
+	return Vector3(clampf(p.x * 0.8 + lead.x, -8.6, 8.6), 0, clampf(p.z * 0.82 + 1.9 + lead.z, -5.5, 20.5))
 
 
 func snap_camera() -> void:

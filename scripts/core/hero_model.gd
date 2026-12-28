@@ -13,6 +13,14 @@ var _bones := PackedInt32Array()
 var _binds: Array[Transform3D] = []
 var _rows := PackedVector4Array()
 
+## Ekipman silahi takilinca govdenin kendi silahi cizilmez.
+const PROP := {"warrior": "propR", "mage": "propR", "ranger": "propL"}
+
+var id := ""
+var glow := Color(1.0, 0.72, 0.3)   # silah ucundaki isik
+var _mi: MeshInstance3D
+var _worn := "-"
+
 static var _meshes := {}
 
 
@@ -22,7 +30,8 @@ static func create(id: String) -> HeroModel:
 	return h
 
 
-func _build(id: String) -> void:
+func _build(hero: String) -> void:
+	id = hero
 	var root: Node3D = (load("res://models/heroes/%s.glb" % id) as PackedScene).instantiate()
 	add_child(root)
 	mat = ShaderMaterial.new()
@@ -38,11 +47,11 @@ func _build(id: String) -> void:
 	_rows.resize(48)
 	if not _meshes.has(id):
 		_meshes[id] = _flatten(src.mesh)
-	var mi := MeshInstance3D.new()
-	mi.mesh = _meshes[id]
-	mi.material_override = mat
-	mi.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 5, 4))
-	_skel.add_child(mi)
+	_mi = MeshInstance3D.new()
+	_mi.mesh = _meshes[id]
+	_mi.material_override = mat
+	_mi.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 5, 4))
+	_skel.add_child(_mi)
 	src.free()
 	var player: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
 	var skel_path := str(root.get_path_to(_skel))
@@ -84,12 +93,93 @@ func _build(id: String) -> void:
 	_tree.active = true
 
 
+## Takili esyalari giydirir. eq: {"weapon": "emberblade:2", ...}
+## Govde ve parcalar tek mesh'te birlesir: cizim sayisi artmaz.
+func dress(eq: Dictionary) -> void:
+	var parts: Array[String] = []
+	for slot: String in GameData.items["slots"]:
+		if eq.has(slot):
+			parts.append(eq[slot])
+	var key := "%s %s" % [id, " ".join(parts)]
+	if key == _worn:
+		return
+	_worn = key
+	glow = Color(1.0, 0.72, 0.3)
+	var weapon: String = eq.get("weapon", "")
+	if weapon:
+		glow = Color(GameData.items["list"][weapon.get_slice(":", 0)]["glow"])
+	if parts.is_empty():
+		_mi.mesh = _meshes[id]
+		return
+	var a: Array = (_body_without_prop() if weapon else _meshes[id] as ArrayMesh).surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var cs: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var u1: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var u2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for it in parts:
+		var g := (load("res://models/gear/%s_%s.res" % [id, it.get_slice(":", 0)]) as Mesh).surface_get_arrays(0)
+		var trim := Color(GameData.items["colors"][int(it.get_slice(":", 1))]).lightened(0.12)
+		var gc: PackedColorArray = g[Mesh.ARRAY_COLOR]
+		for i in gc.size():
+			# Eflatun kenarlar esyanin kademe rengini alir (art/gear.py: TRIM).
+			var c := gc[i]
+			if c.g < 0.02 and c.r > 0.1 and c.b > 0.1:
+				gc[i] = Color(trim.r * c.r, trim.g * c.r, trim.b * c.r, c.a)
+		var base := vs.size()
+		vs.append_array(g[Mesh.ARRAY_VERTEX])
+		ns.append_array(g[Mesh.ARRAY_NORMAL])
+		cs.append_array(gc)
+		u1.append_array(g[Mesh.ARRAY_TEX_UV])
+		u2.append_array(g[Mesh.ARRAY_TEX_UV2])
+		var gi: PackedInt32Array = g[Mesh.ARRAY_INDEX]
+		for i in gi.size():
+			gi[i] += base
+		ix.append_array(gi)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = vs
+	out[Mesh.ARRAY_NORMAL] = ns
+	out[Mesh.ARRAY_COLOR] = cs
+	out[Mesh.ARRAY_TEX_UV] = u1
+	out[Mesh.ARRAY_TEX_UV2] = u2
+	out[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	_mi.mesh = mesh
+
+
+func _body_without_prop() -> ArrayMesh:
+	var key := id + "_silahsiz"
+	if not _meshes.has(key):
+		var a: Array = (_meshes[id] as ArrayMesh).surface_get_arrays(0)
+		var prop := _bones.find(_skel.find_bone(PROP[id]))
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var keep := PackedInt32Array()
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			if int(uv[ix[i]].x + 0.5) != prop:
+				keep.append(ix[i])
+				keep.append(ix[i + 1])
+				keep.append(ix[i + 2])
+		a[Mesh.ARRAY_INDEX] = keep
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		_meshes[key] = m
+	return _meshes[key]
+
+
 ## Kemik agirliklarini normal kose verisine tasir (en guclu iki kemik yeter).
-static func _flatten(src: Mesh) -> ArrayMesh:
+## map: kaynak kemik sirasindan kahramanin sirasina cevrim (ekipman parcalari icin).
+static func _flatten(src: Mesh, map := PackedInt32Array(), flags := 0) -> ArrayMesh:
 	var a := src.surface_get_arrays(0)
 	var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
 	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	if not map.is_empty():
+		for i in bones.size():
+			bones[i] = map[bones[i]]
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	uv.resize(n)
@@ -114,7 +204,7 @@ static func _flatten(src: Mesh) -> ArrayMesh:
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_TEX_UV2] = uv2
 	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 	return out
 
 

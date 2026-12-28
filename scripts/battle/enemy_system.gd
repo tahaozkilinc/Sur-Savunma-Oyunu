@@ -195,6 +195,7 @@ func hurt(e: Enemy, dmg: float, from: Vector3, crit := false, pierce := false) -
 		dmg *= 1.0 - e.armor
 	e.hp -= dmg
 	e.flash = 1.0
+	Sfx.play("crit" if crit else "hit")
 	var c := e.pos + Vector3.UP * e.height * 0.6
 	b.fx.text(e.pos + Vector3.UP * (e.height + 0.2), str(int(dmg)), Color("ffb02e") if crit else Color("fff6d8"), 58 if crit else (38 if dmg < 20 else 48))
 	b.fx.spark(c + (from - e.pos).normalized() * e.radius * 0.6, 0.9)
@@ -211,6 +212,7 @@ func _die(e: Enemy, from: Vector3) -> void:
 		boss = null
 	b.on_kill(e)
 	var big := e.radius > 0.7
+	Sfx.play("break", 2.0 if big else 0.0, 0.7 if big else 1.0)
 	b.fx.burst(e.pos + Vector3.UP * 0.4, Color("e0402f"), 22 if big else 7, 1.5 if big else 1.0)
 	b.fx.puff(e.pos + Vector3.UP * 0.4, 7 if big else 3, 1.7 if big else 0.9, Color("ffd9c2"))
 	b.fx.spark(e.pos + Vector3.UP * 0.7, 2.6 if big else 1.5)
@@ -415,11 +417,13 @@ func _abilities(e: Enemy, dt: float) -> void:
 						b.fx.spark(o.pos + Vector3.UP * o.height, 0.8)
 						any = true
 				if any:
+					Sfx.play("heal")
 					b.fx.wave(e.pos, float(e.cfg["heal_radius"]), Color(0.45, 1.0, 0.55))
 			"summon":
 				if list.size() > CAP - 20:
 					continue
 				b.fx.wave(e.pos, 3.0, Color("b06aff"))
+				Sfx.play("magic", 4.0, 0.6)
 				for i in int(c["count"]):
 					var s := spawn(c["type"], "main", 0.0, e.mul)
 					s.path = e.path
@@ -430,15 +434,19 @@ func _abilities(e: Enemy, dt: float) -> void:
 			"stomp":
 				if b.hero.alive and b.hero.position.distance_to(e.pos) < float(c["radius"]) + 1.0:
 					e.tell = 1.0
+					Sfx.play("warn")
 					e.tell_cfg = c
 					return
 				a["t"] = 0.5
 			"charge":
 				if e.dist < e.length - 4.0:
 					e.rush = float(c["time"])
+					Sfx.play("boss")
 					b.fx.text(e.pos + Vector3.UP * e.height, tr("BOSS_CHARGE"), Color("ffb02e"), 60)
 					b.world.shake(0.3)
 			"freeze":
+				if not b.towers.is_empty():
+					Sfx.play("freeze")
 				for t in b.towers:
 					t.frozen = float(c["time"])
 					b.fx.text(t.position + Vector3.UP * 3.6, tr("FROZEN"), Color("9fe6ff"), 46)
@@ -448,6 +456,7 @@ func _abilities(e: Enemy, dt: float) -> void:
 
 func _stomp(e: Enemy, r: float) -> void:
 	b.world.shake(0.55)
+	Sfx.play("boom", 3.0, 0.8)
 	b.fx.wave(e.pos, r + 0.3, Color(1.0, 0.4, 0.25))
 	b.fx.puff(e.pos + Vector3.UP * 0.2, 9, 1.8, Color("e8d3b0"))
 	e.lunge = 1.0

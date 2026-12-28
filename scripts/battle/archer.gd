@@ -44,4 +44,5 @@ func tick(dt: float) -> void:
 	if _cd <= 0.0:
 		_cd = float(cfg["interval"]) / float(b.mods["tower_speed"]) * randf_range(0.92, 1.08)
 		_swing = 1.0
+		Sfx.play("arrow", -7.0, 1.2)
 		b.shots.fire(cfg["projectile"], position + Vector3.UP * 1.3, t, float(cfg["damage"]) * float(b.mods["tower_damage"]), 21.0)

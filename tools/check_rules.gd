@@ -44,7 +44,7 @@ func _run() -> void:
 		var h: Vector3 = b.hero.position
 		if not h.is_finite():
 			fail("kahraman konumu bozuk", h)
-		if absf(h.x) > 10.6 or h.z < -9.6 or h.z > 16.6:
+		if absf(h.x) > 10.6 or h.z < -9.6 or h.z > 24.6:
 			fail("kahraman saha disinda", h)
 		var inside := false
 		for s: Vector3 in b.world.solids:

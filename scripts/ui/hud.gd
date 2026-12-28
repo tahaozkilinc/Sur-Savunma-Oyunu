@@ -138,6 +138,7 @@ func hurt_flash() -> void:
 
 
 func wave_started() -> void:
+	Sfx.play("horn")
 	_wave.pivot_offset = _wave.size / 2
 	_wave.scale = Vector2.ONE * 1.6
 	create_tween().tween_property(_wave, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -286,6 +287,9 @@ func _set_pause(on: bool) -> void:
 			GameData.show_fps = not GameData.show_fps
 			_reopen()],
 	]
+	v.add_child(UiKit.sound_row(func() -> void:
+		b.pick_music()
+		_reopen()))
 	for it: Array in items:
 		var bt := button(tr(it[0]), it[1])
 		bt.pressed.connect(it[2], CONNECT_DEFERRED)
@@ -335,6 +339,17 @@ func show_result(won: bool, stars: int, gain: Dictionary) -> void:
 	for k: String in gain["loot"]:
 		var col := Color(GameData.items["colors"][SaveData.rarity(k)])
 		_reward(rw, UiKit.badge(SaveData.item_cfg(k)["icon"], 96, col), tr("I_" + k.get_slice(":", 0)), col.darkened(0.3))
+	if int(gain["ember"]) > 0 and Shop.ads_left("double") > 0:
+		var db := button(tr("AD_DOUBLE") % int(gain["ember"]), UiKit.PURPLE)
+		db.pressed.connect(func() -> void:
+			Shop.watch("double", func(ok: bool) -> void:
+				if ok:
+					SaveData.add_ember(int(gain["ember"]))
+					Sfx.play("buy")
+					db.disabled = true
+					db.text = tr("AD_DOUBLED") % (int(gain["ember"]) * 2)
+					UiKit.paint(db, Color("a99c88"))))
+		v.add_child(db)
 	if Stage.pick["mode"] == "campaign" and won and not Stage.pick["hard"] and int(Stage.pick["n"]) < Stage.count():
 		var nb := button(tr("NEXT_STAGE"), UiKit.YELLOW)
 		nb.pressed.connect(func() -> void:
@@ -349,6 +364,31 @@ func show_result(won: bool, stars: int, gain: Dictionary) -> void:
 	var hb := button(tr("HEROES"), Color("4b86cf"))
 	hb.pressed.connect(_to_menu)
 	v.add_child(hb)
+
+
+## Sur yikilmak uzere: reklam izleyip bir kez devam etme hakki.
+func show_revive(done: Callable) -> void:
+	_release()
+	_picking = true
+	get_tree().paused = true
+	Sfx.play("warn")
+	var v := _panel()
+	_title(v, tr("REVIVE"), 64)
+	_title(v, tr("REVIVE_NOTE"), 38)
+	var close := func(ok: bool) -> void:
+		_picking = false
+		get_tree().paused = false
+		(v.get_meta("dim") as Node).queue_free()
+		done.call(ok)
+	var yes := button(tr("REVIVE_YES"), UiKit.GREEN)
+	yes.pressed.connect(func() -> void:
+		Shop.watch("revive", func(ok: bool) -> void:
+			if ok:
+				close.call(true)))
+	v.add_child(yes)
+	var no := button(tr("REVIVE_NO"), Color("6b5878"))
+	no.pressed.connect(close.bind(false))
+	v.add_child(no)
 
 
 func _reward(row: HBoxContainer, icon: Control, t: String, col: Color) -> void:
@@ -381,6 +421,7 @@ func show_powers(list: Array[String]) -> void:
 	var t2 := UiKit.text(tr("PICK"), 50, Color.WHITE, 14)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t2)
+	Sfx.play("level")
 	var born := Time.get_ticks_msec()
 	for i in list.size():
 		var id := list[i]
@@ -419,6 +460,7 @@ func show_powers(list: Array[String]) -> void:
 			if not _picking or Time.get_ticks_msec() - born < 450:
 				return
 			_picking = false
+			Sfx.play("pick")
 			dim.queue_free()
 			get_tree().paused = false
 			b.take_power(id))
@@ -466,7 +508,7 @@ func intro() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 26)
 		card.add_child(row)
-		row.add_child(ModelView.make(fresh + ("_1" if fresh.ends_with("_tower") else ""), 230))
+		row.add_child(ModelView.make("arrow_tower_1" if fresh == "road_tower" else fresh + ("_1" if fresh.ends_with("_tower") else ""), 230))
 		var tx := VBoxContainer.new()
 		tx.alignment = BoxContainer.ALIGNMENT_CENTER
 		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL

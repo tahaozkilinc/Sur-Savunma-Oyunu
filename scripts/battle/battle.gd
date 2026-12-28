@@ -36,6 +36,7 @@ var xp_level := 1
 var loot: Array[String] = []
 var _pending_picks := 0
 var _slow := 0.0
+var _revived := false     # surun ikinci sansi kullanildi mi
 var _cost := {}
 var _frames := 0
 var _worst := 0.0
@@ -104,6 +105,7 @@ func _ready() -> void:
 	_next = Stage.wave(level, 0)
 	wave_timer = float(_next["delay"])
 	hud.intro()
+	pick_music()
 	for a in args:
 		if a.begins_with("--bot"):
 			bot = TestBot.new()
@@ -253,6 +255,33 @@ func add_gold(n: int) -> void:
 	hud.gold_bump()
 
 
+## Patron sahadayken muzik degisir.
+func pick_music() -> void:
+	Sfx.music("" if over else ("boss" if enemies.boss else str(level["region"])))
+
+
+## Sur can bitince bir kez reklamla devam hakki. true: yikilma beklesin.
+func offer_revive() -> bool:
+	if _revived or over or bot or level.get("tutorial", false) or Shop.ads_left("revive") <= 0:
+		return false
+	_revived = true
+	hud.show_revive(func(ok: bool) -> void:
+		if not ok:
+			wall.fall()
+			return
+		wall.repair(float(Shop.cfg["revive_wall"]))
+		Sfx.play("starfall")
+		world.shake(0.6)
+		for r: float in [5.0, 9.0, 13.0]:
+			fx.wave(Vector3(0, 0, 1), r, Color("ffd23e"))
+		for e: EnemySystem.Enemy in enemies.list.duplicate():
+			if e.dead or e.pos.z > 11.0:
+				continue
+			var strong: bool = e.cfg.get("boss", false)
+			enemies.hurt(e, e.max_hp * 0.12 if strong else e.max_hp * 2.0, Vector3.ZERO, false, true))
+	return true
+
+
 func on_wall_destroyed() -> void:
 	if not over:
 		_slow = 0.5
@@ -261,6 +290,8 @@ func on_wall_destroyed() -> void:
 
 func _finish(won: bool) -> void:
 	over = true
+	pick_music()
+	Sfx.play("win" if won or level["mode"] == "endless" and wave > 5 else "lose")
 	var stars := 0
 	if level["mode"] == "endless":
 		won = wave > 5
@@ -295,6 +326,8 @@ func on_kill(e: EnemySystem.Enemy) -> void:
 		fx.wave(e.pos, 6.0, Color("ffd23e"))
 		fx.text(e.pos + Vector3.UP * 3.0, tr("I_" + it.get_slice(":", 0)), Color(GameData.items["colors"][int(it.get_slice(":", 1))]).lightened(0.3), 64)
 		_slow = 0.35
+		Sfx.play("boom", 3.0, 0.7)
+		pick_music.call_deferred()
 	xp += int(e.cfg["xp"])
 	while xp >= xp_need():
 		xp -= xp_need()

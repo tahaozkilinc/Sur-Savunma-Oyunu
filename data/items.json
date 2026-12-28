@@ -5,9 +5,9 @@
   "colors": ["9aa3a8", "4fae5a", "3f86ee", "9a5cf0", "ff9b2e"],
   "drop_weights": [72, 23, 5],
   "list": {
-    "emberblade":  {"slot": "weapon", "icon": "sword", "mul": {"damage": 0.08}},
-    "stormcore":   {"slot": "weapon", "icon": "bolt", "mul": {"attack_speed": 0.06}},
-    "starshard":   {"slot": "weapon", "icon": "star", "add": {"crit": 0.04}, "mul": {"damage": 0.03}},
+    "emberblade":  {"slot": "weapon", "glow": "ff7a22", "icon": "sword", "mul": {"damage": 0.08}},
+    "stormcore":   {"slot": "weapon", "glow": "3fb8ff", "icon": "bolt", "mul": {"attack_speed": 0.06}},
+    "starshard":   {"slot": "weapon", "glow": "ff8fe0", "icon": "star", "add": {"crit": 0.04}, "mul": {"damage": 0.03}},
     "stoneplate":  {"slot": "armor", "icon": "armor", "mul": {"hp": 0.10}},
     "windcloak":   {"slot": "armor", "icon": "boot", "mul": {"speed": 0.02, "hp": 0.05}},
     "thornmail":   {"slot": "armor", "icon": "thorn", "add": {"thorns": 0.3, "armor": 0.02}},

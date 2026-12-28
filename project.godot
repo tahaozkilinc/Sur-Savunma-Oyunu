@@ -12,6 +12,8 @@ boot_splash/show_image=false
 
 GameData="*res://scripts/core/game_data.gd"
 SaveData="*res://scripts/core/save_data.gd"
+Sfx="*res://scripts/core/sfx.gd"
+Shop="*res://scripts/core/shop.gd"
 
 [display]
 

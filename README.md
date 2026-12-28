@@ -1,7 +1,7 @@
 # Son Fener (Last Lantern) - geçici ad
 
 Dikey ekran, tek elle oynanan sur savunma oyunu. Godot 4.5, GDScript.
-Durum: 3. aşama (30 bölüm, 3 bölge, patronlar, 3 kule türü, ek modlar).
+Durum: 4. aşama (ses ve müzik, görünen ekipman, yol kuleleri, reklam ve mağaza yer tutucuları, son denge).
 
 ## Çalıştırma
 Projeyi Godot 4.5 ile aç ve F5'e bas. Fareyle basılı tutup sürüklemek parmak yerine geçer.
@@ -35,6 +35,18 @@ Modelleri yeniden üretmek (Python 3.13 ve "pip install bpy==5.3.1" gerekir):
 Üçü de aynı biçimi kullanır: "add" değere eklenir, "mul" oranla çarpılır. Değer adları data/heroes.json içindedir.
 Simgeyi değiştirmek için assets/icons/AD.png koymak yeterlidir.
 
+## Ekipmanın görünüşü
+Parçalar art/gear.py içinde çizilir ve kahramanla aynı iskeleti kullanır. Eflatun (TRIM) kısımlar oyunda kademe rengini alır:
+    python art/gear.py [warrior mage ranger]
+    godot --headless --path . -s tools/import_gear.gd
+
+## Ses
+Bütün ses ve müzikler art/sounds.py ile üretilir (numpy ve ffmpeg gerekir). Bir sesi değiştirmek için assets/audio içindeki dosyayı aynı adla değiştirmek yeter. Ses düzeyleri data/sounds.json içindedir.
+
+## Reklam ve satın alma (yer tutucu)
+Gerçek reklam ya da ödeme YOKTUR. Pencereleri scripts/core/shop.gd açar; gerçek SDK bağlanırken yalnızca _ad_begin() ve _pay() değişir.
+Ürünler, ödüller ve günlük sınırlar data/shop.json içindedir. Yayından önce "sandbox" false yapılırsa bütün düğmeler gizlenir.
+
 ## Otomatik test
     godot --headless --path . res://scenes/battle.tscn --fixed-fps 30 -- --bot --seed=1 --hero=mage
 --bot=lazy ilk kuleyi kurup bırakan oyuncuyu, --bot=stress 140 düşmanı dener.
@@ -45,6 +57,7 @@ Fizik ve mantık kurallarını her karede denetleyen hata avcısı:
 
 ## Bölümler ve modlar
 - data/levels.json: bölgeler (renk, ağaç), yollar, inşa alanları, 30 bölümlük liste. Dalgaları scripts/core/stage.gd bu listeden kurar.
+- Yol kenarı kuleleri: haritalar değişince "python tools/place_pads.py" uygun yerleri yeniden seçer.
 - data/modes.json: ek modlar, günlük kurallar, günlük hediye ve yıldız sandıkları
 - data/enemies.json: düşmanlar ve patron yetenekleri
 

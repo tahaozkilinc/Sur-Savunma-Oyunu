@@ -66,6 +66,7 @@ func tick(dt: float) -> void:
 	if _cd <= 0.0:
 		_cd = float(cfg["interval"]) / float(b.mods["tower_speed"])
 		_kick = 1.0
+		Sfx.play({"arrow_tower": "arrow", "bomb_tower": "cannon", "frost_tower": "frost"}[type], -4.0)
 		var n := int(cfg["shots"])
 		var list := b.enemies.nearest_many(t.pos, 3.0, n)
 		if list.is_empty():

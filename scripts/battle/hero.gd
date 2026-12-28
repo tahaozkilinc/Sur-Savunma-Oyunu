@@ -4,7 +4,7 @@ extends Node3D
 ## dolar ve oyuncu dugmeye basinca kullanilir.
 ## Sinif farklari data/heroes.json icindeki "attack" ve "special" alanlarindan gelir.
 
-const BOUNDS := Rect2(-10.5, -9.5, 21, 26)
+const BOUNDS := Rect2(-10.5, -9.5, 21, 34)
 const HOME := Vector3(0, 0, -3.6)
 
 var b: Battle
@@ -46,6 +46,7 @@ func _ready() -> void:
 	_model = HeroModel.create(cfg["model"])
 	_model.scale = Vector3.ONE * 0.92
 	add_child(_model)
+	_model.dress(SaveData.equip)
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	var r := float(stats["range"])
@@ -139,11 +140,13 @@ func hurt(dmg: float, by: EnemySystem.Enemy = null) -> void:
 	_flash = 1.0
 	b.world.shake(0.1)
 	b.hud.hurt_flash()
+	Sfx.play("hurt")
 	b.fx.text(position + Vector3.UP * 2.1, "-%d" % maxi(int(dmg), 1), Color("ff6a5a"), 46)
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
 		falls += 1
+		Sfx.play("fall")
 		_pending.clear()
 		respawn = float(stats["respawn_time"])
 		b.fx.burst(position + Vector3.UP * 0.6, color, 16, 1.2)
@@ -265,6 +268,7 @@ func _fight() -> void:
 	var rate := float(stats["attack_speed"])
 	_cd = float(stats["attack_interval"]) / rate
 	var dmg := float(stats["damage"])
+	Sfx.play({"melee": "swing", "orb": "magic", "arrow": "arrow"}[cfg["attack"]])
 	match cfg["attack"]:
 		"melee":
 			_model.attack(1.3 * rate)
@@ -286,7 +290,7 @@ func _fight() -> void:
 func _slash(dir: float, dmg: float) -> void:
 	var r := float(stats["range"])
 	var arc := deg_to_rad(float(stats["arc"]))
-	b.fx.slash(position + Vector3.UP * 0.9, dir, r + 0.35, arc, Color("ffe9a8"))
+	b.fx.slash(position + Vector3.UP * 0.9, dir, r + 0.35, arc, _model.glow.lightened(0.45))
 	var hit: Array[EnemySystem.Enemy] = []
 	for e in b.enemies.within(position, r + 0.35):
 		if absf(angle_difference(dir, atan2(e.pos.x - position.x, e.pos.z - position.z))) <= arc * 0.5:
@@ -345,6 +349,7 @@ func _special() -> bool:
 					b.shots.fire("light_arrow", _model.tip("propL", 0.2), c[i % c.size()], dmg, 24.0, 0.0, true)
 				b.world.shake(0.2))
 	charge = 0.0
+	Sfx.play(cfg["special"])
 	_model.special()
 	b.fx.wave(position, 2.4, color)
 	return true
@@ -358,9 +363,9 @@ func _animate(dt: float) -> void:
 	_model.set_run(sp / 4.0, dt)
 	b.world.blob(position, 0.54)
 	match id:
-		"mage": b.world.glow(_model.tip("propR", 1.0), 0.85, Color(0.35, 0.8, 1.0))
-		"warrior": b.world.glow(_model.tip("propR", 0.2), 0.6)
-		"ranger": b.world.glow(_model.tip("propL", 0.0), 0.55)
+		"mage": b.world.glow(_model.tip("propR", 1.0), 0.85, _model.glow if SaveData.equip.has("weapon") else Color(0.35, 0.8, 1.0))
+		"warrior": b.world.glow(_model.tip("propR", 0.2), 0.6, _model.glow)
+		"ranger": b.world.glow(_model.tip("propL", 0.0), 0.55, _model.glow)
 	if position.y < 0.05:
 		_dust += dt * sp * 1.1
 	if _dust > 1.0:
