@@ -1,9 +1,9 @@
 {
   "region_size": 10,
   "regions": {
-    "green_valley": {"color": "5fae4e", "sky": "6fb56a", "grass": ["6bba59", "7ac95e", "8fd669", "5cab59"], "road": ["b2875a", "e0b880", "f2cf96"], "trees": {"tree_round": 26, "tree_autumn": 9, "tree_pine": 40}, "tufts": {"grass": 300, "flower_1": 45, "flower_2": 45}, "leaf": "ffffff", "tuft": "ffffff", "cap": 0.0, "menu_ground": "7fcb62", "menu_sky": ["ffdb9e", "5ca8ed"], "ember": "ffb84d", "rock": "d2b48a"},
-    "amber_wood": {"color": "e08a2c", "sky": "b98a4a", "grass": ["d3a84e", "dfb95a", "ecca6c", "c4954a"], "road": ["8a5a44", "b98062", "cf9a78"], "trees": {"tree_autumn": 52, "tree_pine": 14, "tree_round": 6}, "tufts": {"grass": 300, "flower_1": 20, "flower_2": 50}, "leaf": "ffe9d0", "tuft": "ffd98a", "cap": 0.0, "menu_ground": "dcb556", "menu_sky": ["ffc07a", "c4577a"], "ember": "ff7a35", "rock": "cf8f68"},
-    "frost_pass": {"color": "4f9fd8", "sky": "b4d2e6", "grass": ["dcebf5", "e9f4fb", "f7fcff", "c6dcec"], "road": ["7f8fae", "aab8cf", "c3cfe0"], "trees": {"tree_pine": 64, "tree_round": 6}, "tufts": {"grass": 130}, "leaf": "c8dcf0", "tuft": "d6ecff", "cap": 0.95, "menu_ground": "e2f0f8", "menu_sky": ["ffd9e4", "5f8fe0"], "ember": "d8f2ff", "rock": "a9b9d6"}
+    "green_valley": {"color": "5fae4e", "sky": "6fb56a", "grass": ["6bba59", "7ac95e", "8fd669", "5cab59"], "road": ["b2875a", "e0b880", "f2cf96"], "trees": {"tree_round": 26, "tree_autumn": 9, "tree_pine": 40}, "tufts": {"grass": 300, "flower_1": 45, "flower_2": 45}, "leaf": "ffffff", "tuft": "ffffff", "cap": 0.0, "menu_ground": "7fcb62", "menu_sky": ["ffdb9e", "5ca8ed"], "ember": "ffb84d"},
+    "amber_wood": {"color": "e08a2c", "sky": "b98a4a", "grass": ["d3a84e", "dfb95a", "ecca6c", "c4954a"], "road": ["8a5a44", "b98062", "cf9a78"], "trees": {"tree_autumn": 52, "tree_pine": 14, "tree_round": 6}, "tufts": {"grass": 300, "flower_1": 20, "flower_2": 50}, "leaf": "ffe9d0", "tuft": "ffd98a", "cap": 0.0, "menu_ground": "dcb556", "menu_sky": ["ffc07a", "c4577a"], "ember": "ff7a35"},
+    "frost_pass": {"color": "4f9fd8", "sky": "b4d2e6", "grass": ["dcebf5", "e9f4fb", "f7fcff", "c6dcec"], "road": ["7f8fae", "aab8cf", "c3cfe0"], "trees": {"tree_pine": 64, "tree_round": 6}, "tufts": {"grass": 130}, "leaf": "c8dcf0", "tuft": "d6ecff", "cap": 0.95, "menu_ground": "e2f0f8", "menu_sky": ["ffd9e4", "5f8fe0"], "ember": "d8f2ff"}
   },
   "maps": {
     "a": {"main": [[13, 46, 0], [12, 38, 0.2], [6, 31.5, 1.4], [-3, 29, 2.9], [-8, 24.5, 3.2], [-3, 20, 2], [5, 17, 0.7], [6.5, 11.5, 0], [2.5, 7.5, 0], [0, 4.2, 0]]},

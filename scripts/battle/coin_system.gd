@@ -39,7 +39,7 @@ func drop(pos: Vector3, amount: int, dir: Vector3) -> void:
 		var c := Coin.new()
 		c.p = pos + Vector3.UP * 0.6
 		var a := randf() * TAU
-		c.v = Vector3(cos(a), 0, sin(a)) * randf_range(0.6, 2.4) + dir * 1.2 + Vector3.UP * randf_range(4.0, 6.5)
+		c.v = Vector3(cos(a), 0, sin(a)) * randf_range(0.1, 0.7) + dir * 0.15 + Vector3.UP * randf_range(3.6, 5.0)
 		# Kahramanin gidemedigi yerde olen dusmanin altini sahaya dogru sicrar.
 		var area := Hero.BOUNDS.grow(-0.5)
 		var land := Vector2(c.p.x + c.v.x * 0.9, c.p.z + c.v.z * 0.9)
@@ -102,7 +102,7 @@ func tick(dt: float) -> void:
 						_dirty = true
 						c.r = Vector3(randf_range(-0.35, 0.35), c.r.y, randf_range(-0.35, 0.35))
 					else:
-						c.v = Vector3(c.v.x * 0.5, -c.v.y * 0.4, c.v.z * 0.5)
+						c.v = Vector3(c.v.x * 0.3, -c.v.y * 0.35, c.v.z * 0.3)
 				c.t += dt
 				if c.t > 0.35 and b.hero.alive and _near(c.p, h, pr):
 					c.state = 2
@@ -115,7 +115,7 @@ func tick(dt: float) -> void:
 				continue
 			2:
 				c.t += dt
-				c.p = c.p.move_toward(h, (5.0 + c.t * 45.0) * dt)
+				c.p = c.p.move_toward(h, (9.0 + c.t * 55.0) * dt)
 				c.r += Vector3(12, 0, 8) * dt
 				if c.p.distance_squared_to(h) < 0.16:
 					got += c.value

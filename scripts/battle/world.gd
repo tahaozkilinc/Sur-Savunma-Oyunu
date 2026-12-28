@@ -80,7 +80,6 @@ func setup(battle: Battle) -> void:
 	gm.set_shader_parameter("shadow_tex", _mask_vp.get_texture())
 	gm.set_shader_parameter("center", CENTER)
 	gm.set_shader_parameter("extent", EXTENT)
-	gm.set_shader_parameter("rock", _v3(look["rock"]))
 	plane.material_override = gm
 	add_child(plane)
 	_freeze_ground(gm)
@@ -248,7 +247,7 @@ func _terrain() -> void:
 			sy.append(lerpf(_lift(pts[k]), _lift(pts[k + 1]), t))
 	var hill := FastNoiseLite.new()
 	hill.seed = _seed
-	hill.frequency = 0.055
+	hill.frequency = 0.04
 	hill.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_h.resize(GRID * GRID)
 	for iz in GRID:
@@ -266,11 +265,13 @@ func _terrain() -> void:
 				var dz := z - sz[i]
 				var d2 := dx * dx + dz * dz
 				near = minf(near, d2)
-				var w := 1.0 / (d2 * d2 * d2 + 1.0)   # yakindaki yol baskin: aralarda dik yamac olusur
+				var w := 1.0 / ((d2 + 4.0) * (d2 + 4.0))   # yollar arasi yumusak gecis
 				ws += w
 				sum += w * sy[i]
-			var wild := smoothstep(3.6, 13.0, sqrt(near)) * (hill.get_noise_2d(x, z) * 0.5 + 0.5) * 5.0
+			var wild := smoothstep(3.0, 14.0, sqrt(near)) * (hill.get_noise_2d(x, z) * 0.5 + 0.5) * 3.4
 			_h[iz * GRID + ix] = (sum / ws + wild) * free
+	for i in 3:
+		_smooth()
 	for p: Dictionary in b.level["pads"]:
 		if float(p["z"]) > 3.0:
 			var flat := height(p["x"], p["z"])
@@ -283,16 +284,26 @@ func _terrain() -> void:
 	_h_tex = ImageTexture.create_from_image(img)
 
 
+## Komsu dugumlerin ortalamasi: keskin kirik ve basamak birakmaz.
+func _smooth() -> void:
+	var o := _h.duplicate()
+	for iz in range(1, GRID - 1):
+		for ix in range(1, GRID - 1):
+			var i := iz * GRID + ix
+			_h[i] = o[i] * 0.25 + (o[i - 1] + o[i + 1] + o[i - GRID] + o[i + GRID]) * 0.125 \
+				+ (o[i - GRID - 1] + o[i - GRID + 1] + o[i + GRID - 1] + o[i + GRID + 1]) * 0.0625
+
+
 static func _lift(p: Array) -> float:
-	return float(p[2]) * 1.75 if p.size() > 2 else 0.0
+	return float(p[2]) * 1.5 if p.size() > 2 else 0.0
 
 
 func _flatten(x: float, z: float, to: float) -> void:
-	for iz in range(int(z - GZ) - 3, int(z - GZ) + 5):
-		for ix in range(int(x - GX) - 3, int(x - GX) + 5):
+	for iz in range(int(z - GZ) - 4, int(z - GZ) + 6):
+		for ix in range(int(x - GX) - 4, int(x - GX) + 6):
 			var d := Vector2(GX + ix - x, GZ + iz - z).length()
 			var i := iz * GRID + ix
-			_h[i] = lerpf(to, _h[i], smoothstep(1.6, 3.2, d))
+			_h[i] = lerpf(to, _h[i], smoothstep(1.5, 4.2, d))
 
 
 ## Zeminin o noktadaki yuksekligi.
