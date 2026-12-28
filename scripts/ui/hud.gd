@@ -15,6 +15,9 @@ var _hurt := 0.0
 var _touch := -1
 var _origin := Vector2.ZERO
 var _knob := Vector2.ZERO
+var _down := Vector2.ZERO   # parmagin ilk degdigi yer: kisa dokunus kule yukseltir
+var _down_t := 0.0
+var _moved := false
 var _fps: Label
 var _pause: Control
 var _shown := -1
@@ -226,7 +229,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var t := ev as InputEventScreenTouch
 		if t.pressed and special.hit(t.position):
 			special.fire(b.hero)
-		elif t.pressed and _touch < 0:
+		elif t.pressed and _touch >= 0:
+			_draw.tap(t.position)   # bir parmak yuruturken digeriyle
+		elif t.pressed:
 			_press(t.index, t.position)
 		elif not t.pressed and t.index == _touch:
 			_release()
@@ -249,12 +254,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _press(i: int, p: Vector2) -> void:
 	_touch = i
+	_down = p
+	_down_t = Time.get_ticks_msec()
+	_moved = false
 	_origin = p
 	_knob = p
 
 
 func _drag(p: Vector2) -> void:
 	_knob = p
+	_moved = _moved or p.distance_to(_down) > 28.0
 	var v := p - _origin
 	const R := 92.0
 	# Parmak halkanin disina cikinca halka parmagi izler, yon degistirmek kolay kalir.
@@ -266,12 +275,15 @@ func _drag(p: Vector2) -> void:
 
 
 func _release() -> void:
+	if not _moved and Time.get_ticks_msec() - _down_t < 450.0:
+		_draw.tap(_down)
 	_touch = -1
 	b.hero.move = Vector2.ZERO
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and b and _touch >= 0:
+		_moved = true
 		_release()
 
 

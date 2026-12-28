@@ -1,6 +1,7 @@
 class_name BuildPad
 extends Node3D
 ## Yerdeki fiyatli alan. Uzerinde durunca altin akar, dolunca insa olur.
+## Kurulduktan sonra yanina gitmek gerekmez: kuleye (ya da fiyat dugmesine) dokununca yukselir.
 
 const HALF := 1.05
 
@@ -83,6 +84,23 @@ func cost() -> int:
 	return int(GameData.towers["repair"]["cost"])
 
 
+## Kurulmus ve daha da gelisebilir: dugmesi HudDraw icinde cizilir.
+func can_grow() -> bool:
+	return active and built > 0 and type != "repair"
+
+
+func grow() -> bool:
+	var c := cost()
+	if not can_grow() or b.gold < c:
+		return false
+	b.gold -= c
+	b.upgrades += 1
+	for i in 6:
+		b.coins.pay(position + Vector3(cos(i * TAU / 6.0) * 2.2, 3.5, sin(i * TAU / 6.0) * 2.2), position + Vector3.UP)
+	_complete()
+	return true
+
+
 func _is_available() -> bool:
 	if cost() < 0 or b.over:
 		return false
@@ -103,21 +121,19 @@ func _refresh() -> void:
 		_icon = null
 	var id := ""
 	match type:
-		"arrow_tower", "bomb_tower", "frost_tower": id = type + "_1" if built == 0 else "up_arrow"
+		"arrow_tower", "bomb_tower", "frost_tower": id = type + "_1"
 		"archer": id = "archer"
 		"repair": id = "hammer"
-	if cost() >= 0:
+	if built == 0:
 		_icon = GameData.model(id)
 		_frame.add_child(_icon)
-		if is_tower() and built == 0:
+		if is_tower():
 			# Kurulacak kulenin saydam onizlemesi.
 			var g := ShaderMaterial.new()
 			g.shader = load("res://shaders/ghost.gdshader")
 			for m in _icon.find_children("*", "MeshInstance3D", true, false):
 				(m as MeshInstance3D).material_override = g
 				(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Kule kurulunca yukseltme alani kulenin yanina kayar.
-	_frame.position.x = float(cfg.get("upgrade_dx", 2.45)) if is_tower() and built > 0 else 0.0
 
 
 func is_tower() -> bool:
@@ -125,7 +141,7 @@ func is_tower() -> bool:
 
 
 func center() -> Vector3:
-	return position + _frame.position
+	return position
 
 
 func tick(dt: float) -> void:
@@ -136,6 +152,9 @@ func tick(dt: float) -> void:
 		if active:
 			visible = true
 			_stand = 0.0
+	if built > 0:
+		_frame.visible = false
+		return
 	_appear = move_toward(_appear, 1.0 if active else 0.0, dt * 4.0)
 	_frame.scale = Vector3.ONE * maxf(_appear, 0.01) * (1.0 + sin(_appear * PI) * 0.2)
 	if _appear <= 0.0:
@@ -161,16 +180,14 @@ func tick(dt: float) -> void:
 	_fill.scale = Vector3(maxf(k, 0.001), 1, maxf(k, 0.001))
 	_label.text = str(remaining())
 	_label.modulate = Color.WHITE if b.gold >= remaining() else Color("ffd9d0")
-	var tall := is_tower() and built == 0
+	var tall := is_tower()
 	var low := HALF + 0.05
 	_label.position = Vector3(0.3, 0.45, low)
 	_coin.position = Vector3(-0.45, 0.45, low)
 	_coin.rotation = Vector3(PI / 2 - 0.6, World.YAW, 0)
 	if _icon:
 		_icon.rotation.y = 0.0 if tall else (sin(_t * 1.6) * 0.5 + World.YAW)
-		if is_tower() and not tall:
-			_icon.rotation = Vector3(-0.7, World.YAW, 0)
-		_icon.position.y = 0.05 if (is_tower() or type == "archer") and built == 0 or type == "archer" else 0.3 + sin(_t * 3.0) * 0.12
+		_icon.position.y = 0.05 if tall or type == "archer" else 0.3 + sin(_t * 3.0) * 0.12
 
 
 func _hero_on() -> bool:

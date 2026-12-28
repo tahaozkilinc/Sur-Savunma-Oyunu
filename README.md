@@ -64,6 +64,7 @@ Fizik ve mantık kurallarını her karede denetleyen hata avcısı:
 
 ## Bölümler ve modlar
 - data/levels.json: bölgeler (renk, ağaç), yollar, inşa alanları, 30 bölümlük liste. Dalgaları scripts/core/stage.gd bu listeden kurar.
+- Kule yeri: üzerinde durunca kurulur. Kurulan kule, kuleye ya da altındaki yeşil fiyat düğmesine dokununca yükselir (yanına gitmek gerekmez).
 - Yol kenarı kuleleri: haritalar değişince "python tools/place_pads.py" uygun yerleri yeniden seçer.
 - data/modes.json: ek modlar, günlük kurallar, günlük hediye ve yıldız sandıkları
 - data/enemies.json: düşmanlar ve patron yetenekleri

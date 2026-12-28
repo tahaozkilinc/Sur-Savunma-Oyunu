@@ -96,7 +96,7 @@ static func make(p: Dictionary) -> Dictionary:
 			if int(pad["road"]) >= spots.size():
 				continue
 			var spot: Array = spots[int(pad["road"])]
-			c.merge({"x": spot[0], "z": spot[1], "upgrade_dx": spot[2]})
+			c.merge({"x": spot[0], "z": spot[1]})
 		if pad.has("becomes") and n >= int(pad["becomes"][1]):
 			c["type"] = pad["becomes"][0]
 		if mode == "bosses" and c.has("after_wave"):

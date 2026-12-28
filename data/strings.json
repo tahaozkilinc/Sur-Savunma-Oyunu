@@ -1,5 +1,6 @@
 {
   "tr": {
+    "TAP": "Dokun!",
     "WAVE": "Dalga",
     "WIN": "Fener hâlâ yanıyor!",
     "LOSE": "Sur yıkıldı",
@@ -284,7 +285,7 @@
     "SIDE_GIFT": "Hediye",
     "SIDE_DAILY": "Günlük",
     "N_road_tower": "Yol kulesi",
-    "ND_road_tower": "Artık yolun kenarına da kule kurabilirsin. Sürü sura varmadan erimeye başlar.",
+    "ND_road_tower": "Yolun kenarında bir kule yeri daha açıldı. Sürü sura varmadan erimeye başlar.",
     "SHOP": "Mağaza",
     "SIDE_SHOP": "Mağaza",
     "SHOP_NOTE": "Deneme sürümü: gerçek reklam ve ödeme yoktur",
@@ -321,6 +322,7 @@
     "SOUND": "Ses efektleri"
   },
   "en": {
+    "TAP": "Tap!",
     "WAVE": "Wave",
     "WIN": "The lantern still burns!",
     "LOSE": "The wall has fallen",
@@ -605,7 +607,7 @@
     "SIDE_GIFT": "Gift",
     "SIDE_DAILY": "Daily",
     "N_road_tower": "Road tower",
-    "ND_road_tower": "You can now build beside the road too, and thin the horde before it reaches the wall.",
+    "ND_road_tower": "One more tower spot opens beside the road. Thin the horde before it reaches the wall.",
     "SHOP": "Shop",
     "SIDE_SHOP": "Shop",
     "SHOP_NOTE": "Test build: no real ads or payments",

@@ -276,7 +276,6 @@ func _terrain() -> void:
 		if float(p["z"]) > 3.0:
 			var flat := height(p["x"], p["z"])
 			_flatten(p["x"], p["z"], flat)
-			_flatten(float(p["x"]) + float(p.get("upgrade_dx", 0.0)), p["z"], flat)
 	var img := Image.create_empty(GRID, GRID, false, Image.FORMAT_RH)
 	for iz in GRID:
 		for ix in GRID:

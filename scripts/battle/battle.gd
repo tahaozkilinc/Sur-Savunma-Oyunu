@@ -22,6 +22,7 @@ var archers: Array[Archer] = []
 var gold := 0
 var time := 0.0
 var kills := 0
+var upgrades := 0       # bu savasta yukseltilen kule sayisi
 var over := false
 var wave := 0            # baslamis dalga sayisi
 var wave_timer := 0.0
@@ -152,7 +153,7 @@ func _prewarm() -> void:
 			for l: Dictionary in GameData.towers[p["type"]]["levels"]:
 				GameData.model(l["model"]).free()
 	enemies.prewarm(Stage.kinds(level))
-	for id: String in ["up_arrow", "archer", "hammer"]:
+	for id: String in ["archer", "hammer"]:
 		GameData.model(id).free()
 	hud.prewarm()
 	fx.prewarm(hero.position)

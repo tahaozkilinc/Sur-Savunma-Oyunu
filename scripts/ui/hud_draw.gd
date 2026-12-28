@@ -79,6 +79,7 @@ func _draw() -> void:
 		var l: float = e["l"]
 		_queue(cam.unproject_position(e["p"]), e["s"], int(e["z"] * (1.0 + clampf(l - 0.55, 0, 1) * 3.0)), e["c"], clampf(l * 4.0, 0, 1))
 	_flush()
+	_grow_buttons(cam)
 	if hud._hurt > 0.0:
 		var a := hud._hurt * 0.35
 		var red := Color(1, 0.1, 0.05, a)
@@ -93,6 +94,85 @@ func _draw() -> void:
 	elif b.guide.show_hand:
 		_hand()
 	_offscreen(cam)
+
+
+## Kule yukseltme dugmeleri: [yer, BuildPad]. Cizerken doldurulur, dokunurken okunur.
+var _grow: Array[Array] = []
+static var _pill_on: StyleBoxFlat
+static var _pill_off: StyleBoxFlat
+const PILL := Vector2(176, 78)
+
+
+func _grow_buttons(cam: Camera3D) -> void:
+	var b := hud.b
+	_grow.clear()
+	if b.over:
+		return
+	if _pill_on == null:
+		_pill_on = UiKit.style(UiKit.GREEN, 38, 9)
+		_pill_off = UiKit.style(Color(0.16, 0.18, 0.22, 0.8), 30, 0)
+		_pill_off.set_border_width_all(0)
+	var area := Rect2(Vector2(105, 330), size - Vector2(210, 330 + 90))
+	var far: BuildPad = null
+	var t := Time.get_ticks_msec() / 1000.0
+	for p in b.pads:
+		if not p.can_grow():
+			continue
+		var at := cam.unproject_position(p.position) + Vector2(0, 34)
+		var can := b.gold >= p.cost()
+		if area.grow(60).has_point(at):
+			_pill(_clear(at), p, can, t)
+		elif can and (far == null or p.cost() < far.cost()):
+			far = p
+	# Ekran disindakilerden en ucuzu kenarda durur; dugmeler ust uste binmez.
+	if far:
+		var at := _clear(cam.unproject_position(far.position) + Vector2(0, 34))
+		for g in _grow:
+			if absf(at.x - g[0].x) < PILL.x and absf(at.y - g[0].y) < PILL.y + 10:
+				at.y = g[0].y - PILL.y - 14
+		_pill(at, far, true, t)
+	_flush()
+
+
+## Dugmeyi ekranin icinde ve ozel vurus dugmesinin disinda tutar.
+func _clear(at: Vector2) -> Vector2:
+	at = at.clamp(Vector2(105, 330), size - Vector2(105, 90))
+	var special := Rect2(hud.special.position - Vector2(1, 1) * (SpecialButton.R * 1.25 + 95.0), Vector2(900, 900))
+	if special.has_point(at):
+		at.y = special.position.y
+	return at
+
+
+func _pill(at: Vector2, p: BuildPad, can: bool, t: float) -> void:
+	var k := 1.0 + 0.05 * sin(t * 6.0) if can else 0.72
+	var s := PILL * k
+	var r := Rect2(at - s / 2, s)
+	draw_style_box(_pill_on if can else _pill_off, r)
+	if can:
+		_grow.append([at, p])
+		if hud.b.upgrades == 0:
+			_queue(at + Vector2(0, 92), tr("TAP"), 46, Color("fff3d2"), 1.0)
+	else:
+		# Altin biriktikce dolan cubuk.
+		var f := clampf(float(hud.b.gold) / p.cost(), 0.0, 1.0)
+		draw_rect(Rect2(r.position + Vector2(16, s.y - 13), Vector2((s.x - 32) * f, 6)), Color("ffd23e"))
+	var a := at + Vector2(-s.x * 0.30, -4 * k)
+	var c := Color.WHITE if can else Color(1, 1, 1, 0.55)
+	draw_colored_polygon(PackedVector2Array([a + Vector2(0, -24) * k, a + Vector2(24, 2) * k, a + Vector2(10, 2) * k, a + Vector2(10, 22) * k, a + Vector2(-10, 22) * k, a + Vector2(-10, 2) * k, a + Vector2(-24, 2) * k]), c)
+	_queue(at + Vector2(s.x * 0.14, 12 * k), str(p.cost()), int(50 * k), Color("fff0b0") if can else Color("d8cfc0"), 1.0)
+
+
+## Dokunulan yerde yukseltilebilir kule varsa yukseltir.
+func tap(at: Vector2) -> bool:
+	var best: BuildPad = null
+	var bd := 125.0
+	for g in _grow:
+		# Dugme ya da ustundeki kulenin govdesi.
+		var d := minf(at.distance_to(g[0]), at.distance_to(g[0] + Vector2(0, -105)))
+		if d < bd:
+			bd = d
+			best = g[1]
+	return best != null and best.grow()
 
 
 ## Yazi hep tek boyda uretilir, buyume donusumle yapilir. Her boy icin yeni

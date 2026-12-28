@@ -7,6 +7,7 @@ var b: Battle
 var mode := ""
 var _log := 0.0
 var _peak := 0
+var _wait := 0.0
 
 
 func _ready() -> void:
@@ -22,7 +23,8 @@ func _done(won: bool, stars: int) -> void:
 		get_tree().quit()
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_wait -= dt
 	_peak = maxi(_peak, b.enemies.alive_count())
 	if mode == "stress":
 		b.wall.hp = b.wall.max_hp
@@ -39,6 +41,9 @@ func _process(_dt: float) -> void:
 		return
 	var goal := Vector3(0, 0, -2)
 	var near := b.enemies.nearest(h.position, 2.6)
+	if _wait <= 0.0:
+		_wait = 0.8   # insan da duser dusmez basmaz
+		_grow()
 	var pad := _pad()
 	var coin := b.coins.nearest_ground(h.position)
 	var foe := b.enemies.nearest(h.position, 60.0)
@@ -66,10 +71,21 @@ func _safe_at(p: Vector3) -> bool:
 	return p.z < 0 or b.hero.cfg["attack"] == "melee" or b.enemies.nearest(p, 2.2) == null
 
 
+## En ucuz yukseltme; once kurulacak kule varsa onun parasina dokunmaz.
+func _grow() -> void:
+	var build := _pad()
+	var best: BuildPad = null
+	for p in b.pads:
+		if p.can_grow() and (best == null or p.cost() < best.cost()):
+			best = p
+	if best and b.gold >= best.cost() + (build.remaining() if build else 0):
+		best.grow()
+
+
 func _pad() -> BuildPad:
 	var best: BuildPad = null
 	for p in b.pads:
-		if not p.active or b.gold < p.remaining():
+		if not p.active or p.can_grow() or b.gold < p.remaining():
 			continue
 		if p.type == "repair":
 			if b.wall.hp < b.wall.max_hp * 0.6:

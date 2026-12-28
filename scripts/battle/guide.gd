@@ -42,4 +42,8 @@ func _pick() -> Vector3:
 		var c := b.coins.nearest_ground(b.hero.position)
 		if c and b.enemies.alive_count() == 0:
 			return c.p + Vector3.UP * 0.4
+	elif b.upgrades == 0:
+		for p in b.pads:
+			if p.can_grow() and b.gold >= p.cost():
+				return p.position + Vector3.UP * 4.0
 	return Vector3.INF
