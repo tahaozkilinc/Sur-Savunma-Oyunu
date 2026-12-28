@@ -42,6 +42,6 @@ func tick(dt: float) -> void:
 		return
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(t.pos.x - position.x, t.pos.z - position.z), 1.0 - exp(-10.0 * dt))
 	if _cd <= 0.0:
-		_cd = float(cfg["interval"]) * randf_range(0.92, 1.08)
+		_cd = float(cfg["interval"]) / float(b.mods["tower_speed"]) * randf_range(0.92, 1.08)
 		_swing = 1.0
-		b.shots.fire(cfg["projectile"], position + Vector3.UP * 1.3, t, float(cfg["damage"]), 21.0)
+		b.shots.fire(cfg["projectile"], position + Vector3.UP * 1.3, t, float(cfg["damage"]) * float(b.mods["tower_damage"]), 21.0)

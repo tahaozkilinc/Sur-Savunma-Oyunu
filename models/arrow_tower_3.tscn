@@ -9,5 +9,5 @@
 mesh = ExtResource("1_g5ctl")
 
 [node name="Head" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.72, 0)
 mesh = ExtResource("2_wpuu6")

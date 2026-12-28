@@ -1,0 +1,21 @@
+{
+  "xp_base": 60, "xp_step": 40,
+  "xp_reward": {"per_kill": 0.4, "win": 40, "per_star": 10},
+  "branches": [
+    {"id": "hero", "color": "e8573f", "nodes": [
+      {"id": "t_damage", "icon": "sword", "max": 3, "mul": {"damage": 0.06}},
+      {"id": "t_hp", "icon": "heart", "max": 3, "mul": {"hp": 0.08}},
+      {"id": "t_crit", "icon": "star", "max": 3, "add": {"crit": 0.04}},
+      {"id": "t_special", "icon": "orb", "max": 1, "mul": {"special_power": 0.25, "special_need": -0.15}}]},
+    {"id": "wall", "color": "3f86ee", "nodes": [
+      {"id": "t_wall", "icon": "wall", "max": 3, "mul": {"wall_hp": 0.10}},
+      {"id": "t_repair", "icon": "hammer", "max": 3, "mul": {"repair": 0.25}},
+      {"id": "t_armor", "icon": "shield", "max": 3, "add": {"armor": 0.04}},
+      {"id": "t_regen", "icon": "drop", "max": 1, "add": {"wall_regen": 0.002}}]},
+    {"id": "village", "color": "3db36c", "nodes": [
+      {"id": "t_start", "icon": "coin", "max": 3, "add": {"start_gold": 5}},
+      {"id": "t_gold", "icon": "magnet", "max": 3, "add": {"gold_bonus": 0.06}},
+      {"id": "t_tower", "icon": "tower", "max": 3, "mul": {"tower_damage": 0.08}},
+      {"id": "t_rapid", "icon": "bow", "max": 1, "mul": {"tower_speed": 0.20}}]}
+  ]
+}

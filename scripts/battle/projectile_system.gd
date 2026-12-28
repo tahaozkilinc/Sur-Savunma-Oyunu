@@ -14,6 +14,7 @@ class Shot:
 	var from := Vector3.ZERO
 	var splash := 0.0
 	var crit := false
+	var main := false   # kahramanin normal vurusu: ozel gucu doldurur
 	var done := false
 
 var b: Battle
@@ -26,7 +27,7 @@ func _ready() -> void:
 		_pools[id] = InstPool.create(self, GameData.model_mesh(id), 90, false, false, id == "arrow")
 
 
-func fire(kind: String, from: Vector3, target: EnemySystem.Enemy, dmg: float, speed := 22.0, splash := 0.0, crit := false) -> void:
+func fire(kind: String, from: Vector3, target: EnemySystem.Enemy, dmg: float, speed := 22.0, splash := 0.0, crit := false, main := false) -> void:
 	var s := Shot.new()
 	s.kind = kind
 	s.p = from
@@ -36,6 +37,7 @@ func fire(kind: String, from: Vector3, target: EnemySystem.Enemy, dmg: float, sp
 	s.speed = speed
 	s.splash = splash
 	s.crit = crit
+	s.main = main
 	s.last = target.pos + Vector3.UP * target.height * 0.55
 	s.dir = (s.last - from).normalized()
 	list.append(s)
@@ -55,10 +57,15 @@ func tick(dt: float) -> void:
 				b.fx.wave(s.last, s.splash + 0.5, Color(0.55, 0.75, 1.0))
 				b.fx.spark(s.last, 1.8)
 				b.world.shake(0.04)
-				for e in b.enemies.within(s.last, s.splash):
-					b.enemies.hurt(e, s.dmg, s.from)
+				var hit := b.enemies.within(s.last, s.splash)
+				for e in hit:
+					b.enemies.hurt(e, s.dmg, s.from, s.crit)
+				if s.main:
+					b.hero.on_hit(hit, s.dmg)
 			else:
 				b.enemies.hurt(s.target, s.dmg, s.from, s.crit)
+				if s.main:
+					b.hero.on_hit([s.target], s.dmg)
 			continue
 		s.dir = to.normalized()
 		s.p += s.dir * step

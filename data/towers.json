@@ -1,10 +1,10 @@
 {
   "arrow_tower": {
-    "projectile": "arrow",
     "levels": [
-      {"model": "arrow_tower_1", "cost": 15, "damage": 13, "interval": 0.85, "range": 10.0},
-      {"model": "arrow_tower_2", "cost": 45, "damage": 21, "interval": 0.7, "range": 10.8},
-      {"model": "arrow_tower_3", "cost": 90, "damage": 32, "interval": 0.55, "range": 11.6}
+      {"model": "arrow_tower_1", "projectile": "arrow", "cost": 15, "damage": 11, "interval": 0.9, "range": 9.5, "shots": 1, "splash": 0},
+      {"model": "arrow_tower_2", "projectile": "arrow", "cost": 35, "damage": 21, "interval": 0.75, "range": 10.5, "shots": 1, "splash": 0},
+      {"model": "arrow_tower_3", "projectile": "arrow", "cost": 65, "damage": 22, "interval": 0.7, "range": 11.5, "shots": 2, "splash": 0},
+      {"model": "arrow_tower_4", "projectile": "magic_orb", "cost": 100, "damage": 34, "interval": 0.8, "range": 12.0, "shots": 1, "splash": 1.8}
     ]
   },
   "archer": {
@@ -13,5 +13,5 @@
     "costs": [20, 30, 45],
     "damage": 7, "interval": 1.0, "range": 9.0
   },
-  "repair": {"cost": 10, "heal": 0.15}
+  "repair": {"cost": 12, "heal": 0.12}
 }

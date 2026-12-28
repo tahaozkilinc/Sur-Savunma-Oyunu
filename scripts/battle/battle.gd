@@ -29,6 +29,12 @@ var wave := 0            # baslamis dalga sayisi
 var wave_timer := 0.0
 var spawn_queue: Array[Dictionary] = []
 var perf := false
+var mods: Dictionary      # kahraman + ekipman + yetenek + secilen gucler
+var powers := {}          # {"damage": 2, ...}
+var xp := 0
+var xp_level := 1
+var loot: Array[String] = []
+var _pending_picks := 0
 var _slow := 0.0
 var _cost := {}
 var _frames := 0
@@ -44,7 +50,12 @@ func _ready() -> void:
 		if a.begins_with("--seed="):
 			seed(int(a.trim_prefix("--seed=")))
 	level = GameData.levels[LEVEL_ID]
-	gold = int(level["start_gold"])
+	var hid := SaveData.hero
+	for a in args:
+		if a.begins_with("--hero="):
+			hid = a.trim_prefix("--hero=")
+	mods = SaveData.stats(hid)
+	gold = int(level["start_gold"]) + int(mods["start_gold"])
 	world = World.new()
 	world.setup(self)
 	add_child(world)
@@ -64,10 +75,7 @@ func _ready() -> void:
 	add_child(shots)
 	hero = Hero.new()
 	hero.b = self
-	hero.id = SaveData.hero
-	for a in args:
-		if a.begins_with("--hero="):
-			hero.id = a.trim_prefix("--hero=")
+	hero.id = hid
 	add_child(hero)
 	for p: Dictionary in level["pads"]:
 		var pad := BuildPad.new()
@@ -110,6 +118,9 @@ func _process(delta: float) -> void:
 	_run("pads", _tick_pads, dt)
 	_run("fx", fx.tick, dt)
 	guide.tick(dt)
+	if _pending_picks > 0 and not over and _slow <= 0.0:
+		_pending_picks -= 1
+		_offer()
 	_run("world", world.tick, dt)
 	_run("hud", hud.tick, dt)
 	if perf:
@@ -162,6 +173,9 @@ func _perf_report(delta: float) -> void:
 		var ms := float(_cost[id]) / _frames / 1000.0
 		sum += ms
 		parts.append("%s=%.2f" % [id, ms])
+	var vp := get_viewport().get_viewport_rid()
+	var info := func(kind: int, what: int) -> int: return RenderingServer.viewport_get_render_info(vp, kind, what)
+	print("PERF 3b_cizim=%d 2b_cizim=%d islem=%.2fms" % [info.call(0, 2), info.call(2, 2), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
 	print("PERF toplam=%.2fms %s | cizim=%d ucgen=%d kare=%.1fms en_kotu=%.0fms dusman=%d" % [sum, " ".join(parts),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		1000.0 / maxf(Engine.get_frames_per_second(), 1.0), _worst * 1000.0, enemies.alive_count()])
@@ -192,7 +206,7 @@ func _tick_waves(dt: float) -> void:
 	for s in spawn_queue:
 		s["t"] -= dt
 		if s["t"] <= 0.0:
-			enemies.spawn(s["enemy"], s["path"], s["at"])
+			enemies.spawn(s["enemy"], s["path"], s["at"], s["hp"])
 			s["left"] -= 1
 			s["t"] += s["interval"]
 	spawn_queue = spawn_queue.filter(func(s: Dictionary) -> bool: return s["left"] > 0)
@@ -204,11 +218,16 @@ func _start_wave(w: Dictionary) -> void:
 		spawn_queue.append({
 			"enemy": g["enemy"], "path": g["path"], "left": int(g["count"]),
 			"interval": float(g["interval"]), "t": float(g.get("wait", 0.0)),
-			"at": float(w.get("start_at", 0.0)),
+			"at": float(w.get("start_at", 0.0)), "hp": float(w.get("hp", 1.0)),
 		})
 	if wave < wave_count():
 		wave_timer = float(level["waves"][wave]["delay"])
 	hud.wave_started()
+
+
+func bonus_gold(n: int) -> int:
+	var extra := n * float(mods["gold_bonus"])
+	return n + int(extra) + int(randf() < fmod(extra, 1.0))
 
 
 func add_gold(n: int) -> void:
@@ -235,8 +254,80 @@ func _finish(won: bool) -> void:
 		coins.collect_all()
 	if won:
 		hero.cheer()
-	var ember := SaveData.reward(won, stars, kills)
-	SaveData.ember += ember
-	SaveData.store()
+	if won:
+		loot.append(SaveData.roll_item())
+	var gain := SaveData.finish_battle(LEVEL_ID, won, stars, kills, loot)
 	finished.emit(won, stars)
-	hud.show_result(won, stars, ember)
+	hud.show_result(won, stars, gain)
+
+
+# ------------------------------------------------------------- savas ici seviye
+func xp_need() -> int:
+	return int(GameData.powers["xp_base"]) + int(GameData.powers["xp_step"]) * (xp_level - 1)
+
+
+func on_kill(e: EnemySystem.Enemy) -> void:
+	kills += 1
+	hero.on_kill()
+	if e.cfg.get("boss", false):
+		var it := SaveData.roll_item()
+		loot.append(it)
+		fx.spark(e.pos + Vector3.UP * 1.5, 7.0)
+		fx.wave(e.pos, 6.0, Color("ffd23e"))
+		fx.text(e.pos + Vector3.UP * 3.0, tr("I_" + it.get_slice(":", 0)), Color(GameData.items["colors"][int(it.get_slice(":", 1))]).lightened(0.3), 64)
+		_slow = 0.35
+	xp += int(e.cfg["xp"])
+	while xp >= xp_need():
+		xp -= xp_need()
+		xp_level += 1
+		_pending_picks += 1
+
+
+## Agirlikli rastgele, birbirinden farkli guc secenekleri.
+func roll_powers(n: int) -> Array[String]:
+	var all: Dictionary = GameData.powers["list"]
+	var pool: Array[String] = []
+	for id: String in all:
+		var p: Dictionary = all[id]
+		if p.get("hero", hero.id) != hero.id or int(powers.get(id, 0)) >= int(p["max"]):
+			continue
+		if p.has("wall_heal") and wall.hp > wall.max_hp * 0.75:
+			continue
+		pool.append(id)
+	var out: Array[String] = []
+	while out.size() < n and not pool.is_empty():
+		var sum := 0.0
+		for id in pool:
+			sum += float(all[id]["weight"])
+		var r := randf() * sum
+		for id in pool:
+			r -= float(all[id]["weight"])
+			if r <= 0.0 or id == pool.back():
+				out.append(id)
+				pool.erase(id)
+				break
+	return out
+
+
+func _offer() -> void:
+	var list := roll_powers(int(GameData.powers["choices"]))
+	if list.is_empty():
+		return
+	fx.spark(hero.position + Vector3.UP * 1.5, 5.0)
+	fx.wave(hero.position, 4.0, Color("ffd23e"))
+	if bot:
+		take_power(list.pick_random())
+	else:
+		hud.show_powers(list)
+
+
+func take_power(id: String) -> void:
+	powers[id] = int(powers.get(id, 0)) + 1
+	var p: Dictionary = GameData.powers["list"][id]
+	var list: Array = []
+	for k: String in powers:
+		list.append([GameData.powers["list"][k], powers[k]])
+	mods = SaveData.apply(SaveData.stats(hero.id), list)
+	hero.refresh(mods, float(p.get("heal", 0.0)))
+	if p.has("wall_heal"):
+		wall.repair(float(p["wall_heal"]))

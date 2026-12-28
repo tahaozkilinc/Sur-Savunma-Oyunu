@@ -6,8 +6,41 @@ var hud: Hud
 var _font: Font
 var _warm := 3
 
+# Daireler hazir dokudan cizilir: her karede cokgen uretmek telefonda pahali.
+static var _disc: ImageTexture
+static var _ring: ImageTexture
+
+
+static func _circle_tex(inner: float) -> ImageTexture:
+	const N := 128
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var d := Vector2(x + 0.5 - N / 2.0, y + 0.5 - N / 2.0).length()
+			var a := clampf(N / 2.0 - 1.0 - d, 0.0, 1.0) * (clampf(d - inner * N / 2.0 + 0.5, 0.0, 1.0) if inner > 0.0 else 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+static func _textures() -> void:
+	if _disc == null:
+		_disc = _circle_tex(0.0)
+		_ring = _circle_tex(0.88)
+
+
+## Baska denetimlerin de kullandigi hazir daire.
+static func disc(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	_textures()
+	ci.draw_texture_rect(_disc, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+
+func _dot(c: Vector2, r: float, col: Color, tex := _disc) -> void:
+	draw_texture_rect(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
 
 func _ready() -> void:
+	_textures()
 	_font = Hud.bold_font()
 
 
@@ -39,13 +72,13 @@ func _draw() -> void:
 			_bar(cam.unproject_position(b.hero.position + Vector3.UP * 2.9), 110, 14, b.hero.hp / b.hero.max_hp, Color("6fe06a"))
 	elif not b.over:
 		var c := cam.unproject_position(Hero.HOME + Vector3.UP * 1.0)
-		draw_circle(c, 62, Color(0.1, 0.13, 0.16, 0.65), true, -1, true)
+		_dot(c, 62, Color(0.1, 0.13, 0.16, 0.65))
 		draw_arc(c, 62, -PI / 2, -PI / 2 + TAU * (1.0 - b.hero.respawn / float(b.hero.stats["respawn_time"])), 40, Color("5fb4ff"), 12, true)
 		_text(c + Vector2(0, 22), str(ceili(b.hero.respawn)), 64, Color.WHITE, 1.0)
 	for e in b.fx.texts:
 		var l: float = e["l"]
-		_text(cam.unproject_position(e["p"]), e["s"], int(e["z"] * (1.0 + clampf(l - 0.55, 0, 1) * 3.0)), e["c"], clampf(l * 4.0, 0, 1))
-	_special_badge(b.hero)
+		_queue(cam.unproject_position(e["p"]), e["s"], int(e["z"] * (1.0 + clampf(l - 0.55, 0, 1) * 3.0)), e["c"], clampf(l * 4.0, 0, 1))
+	_flush()
 	if hud._hurt > 0.0:
 		var a := hud._hurt * 0.35
 		var red := Color(1, 0.1, 0.05, a)
@@ -54,46 +87,44 @@ func _draw() -> void:
 		for q: Array in [[Vector2(0, 0), Vector2(s.x, 0), Vector2(s.x, 220), Vector2(0, 220)], [Vector2(0, s.y), Vector2(s.x, s.y), Vector2(s.x, s.y - 220), Vector2(0, s.y - 220)]]:
 			draw_polygon(PackedVector2Array(q), PackedColorArray([red, red, clr, clr]))
 	if hud._touch >= 0:
-		draw_circle(hud._origin, 118, Color(1, 1, 1, 0.13), true, -1, true)
-		draw_arc(hud._origin, 118, 0, TAU, 48, Color(1, 1, 1, 0.45), 6, true)
-		draw_circle(hud._knob, 48, Color(1, 1, 1, 0.6), true, -1, true)
+		_dot(hud._origin, 118, Color(1, 1, 1, 0.13))
+		_dot(hud._origin, 120, Color(1, 1, 1, 0.45), _ring)
+		_dot(hud._knob, 48, Color(1, 1, 1, 0.6))
 	elif b.guide.show_hand:
 		_hand()
 	_offscreen(cam)
 
 
-## Ozel gucun dolumu: duraklat dugmesinin altinda sinif renginde rozet.
-func _special_badge(h: Hero) -> void:
-	var c := Vector2(80, hud.badge_y)
-	var k := 1.0 - h.special_cd / float(h.stats["special_cooldown"])
-	draw_circle(c, 52, Color(0.09, 0.13, 0.12, 0.72), true, -1, true)
-	draw_circle(c, 40, h.color if k >= 1.0 else h.color.darkened(0.45), true, -1, true)
-	draw_arc(c, 46, -PI / 2, -PI / 2 + TAU * k, 40, Color("ffd23e") if k >= 1.0 else Color(1, 1, 1, 0.85), 9, true)
-	var w := Color.WHITE
-	match h.id:
-		"warrior":
-			draw_line(c + Vector2(-16, 18), c + Vector2(18, -20), w, 9, true)
-			draw_line(c + Vector2(-18, 2), c + Vector2(0, 20), w, 7, true)
-		"mage":
-			var pts := PackedVector2Array()
-			for i in 10:
-				var a := -PI / 2 + i * PI / 5
-				pts.append(c + Vector2(cos(a), sin(a)) * (25.0 if i % 2 == 0 else 11.0))
-			draw_colored_polygon(pts, w)
-		"ranger":
-			draw_line(c + Vector2(-18, 18), c + Vector2(14, -14), w, 6, true)
-			draw_colored_polygon(PackedVector2Array([c + Vector2(23, -23), c + Vector2(3, -17), c + Vector2(17, -3)]), w)
+## Yazi hep tek boyda uretilir, buyume donusumle yapilir. Her boy icin yeni
+## harf dokusu uretmek oyunu anlik olarak takiltiyordu.
+const BASE := 48
+var _items: Array[Array] = []
+var _widths := {}
+
+
+func _queue(p: Vector2, s: String, z: int, col: Color, a: float) -> void:
+	if not _widths.has(s):
+		if _widths.size() > 600:
+			_widths.clear()
+		_widths[s] = _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE).x / 2
+	_items.append([p, s, float(z) / BASE, Color(col, a), Vector2(-_widths[s], 0)])
+
+
+## Once tum kenarliklar, sonra tum yazilar: iki toplu cizim.
+func _flush() -> void:
+	for i in _items:
+		draw_set_transform(i[0], 0.0, Vector2.ONE * i[2])
+		draw_string_outline(_font, i[4], i[1], HORIZONTAL_ALIGNMENT_LEFT, -1, BASE, 13, Color(0.15, 0.08, 0.08, (i[3] as Color).a))
+	for i in _items:
+		draw_set_transform(i[0], 0.0, Vector2.ONE * i[2])
+		draw_string(_font, i[4], i[1], HORIZONTAL_ALIGNMENT_LEFT, -1, BASE, i[3])
+	_items.clear()
+	draw_set_transform(Vector2.ZERO)
 
 
 func _text(p: Vector2, s: String, z: int, col: Color, a: float) -> void:
-	# Yazi hep tek boyda uretilir, buyume donusumle yapilir. Her boy icin yeni
-	# harf dokusu uretmek oyunu anlik olarak takiltiyordu.
-	const BASE := 48
-	var o := Vector2(-_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE).x / 2, 0)
-	draw_set_transform(p, 0.0, Vector2.ONE * (float(z) / BASE))
-	draw_string_outline(_font, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE, 13, Color(0.15, 0.08, 0.08, a))
-	draw_string(_font, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE, Color(col, a))
-	draw_set_transform(Vector2.ZERO)
+	_queue(p, s, z, col, a)
+	_flush()
 
 
 ## Sonsuzluk isareti cizen parmak: "surukle" demek, yazisiz.
@@ -106,16 +137,16 @@ func _hand() -> void:
 		path.append(c + Vector2(sin(a) * 190, sin(a * 2) * 70))
 	draw_polyline(path, Color(1, 1, 1, 0.45), 12, true)
 	var p := c + Vector2(sin(t) * 190, sin(t * 2) * 70)
-	draw_circle(p, 58, Color(1, 1, 1, 0.3), true, -1, true)
+	_dot(p, 58, Color(1, 1, 1, 0.3))
 	for pass_i in 2:
 		var g := 7.0 if pass_i == 0 else 0.0
 		var col := Color("4a3228") if pass_i == 0 else Color("ffe3c4")
 		var d := Vector2(0.35, 1).normalized()
 		draw_line(p, p + d * 100, col, 44 + g * 2, true)
-		draw_circle(p, 22 + g, col, true, -1, true)
-		draw_circle(p + d * 128, 58 + g, col, true, -1, true)
+		_dot(p, 22 + g, col)
+		_dot(p + d * 128, 58 + g, col)
 		draw_line(p + d * 120, p + d * 128 + Vector2(-66, -30), col, 34 + g * 2, true)
-		draw_circle(p + d * 128 + Vector2(-66, -30), 17 + g, col, true, -1, true)
+		_dot(p + d * 128 + Vector2(-66, -30), 17 + g, col)
 
 
 ## Hedef ekran disindaysa kenarda yon oku.

@@ -23,6 +23,10 @@ class Enemy:
 	var dead := false
 	var height := 1.0
 	var radius := 0.5
+	var speed := 1.0
+	var scale := 1.0
+	var damage := 1.0
+	var slow := 0.0
 
 const COLS := 7
 const ROWS := 4
@@ -35,6 +39,10 @@ var _slots: Array = []
 var _pools := {}
 var _paths := {}
 var _spawned := 0
+var _hero := Vector3.ZERO
+var _fight := false
+var _tint := false
+var _turn_k := 0.0
 
 
 func _ready() -> void:
@@ -47,7 +55,7 @@ func alive_count() -> int:
 	return list.size()
 
 
-func spawn(type: String, path: String, at: float) -> void:
+func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> void:
 	var e := Enemy.new()
 	e.cfg = GameData.enemies[type]
 	e.type = type
@@ -56,11 +64,14 @@ func spawn(type: String, path: String, at: float) -> void:
 	e.dist = e.length * at
 	_spawned += 1
 	e.radius = float(e.cfg["radius"])
+	e.speed = float(e.cfg["speed"])
+	e.scale = float(e.cfg["scale"])
+	e.damage = float(e.cfg["damage"])
 	# Ikili sira halinde yuru.
 	e.lane = (0.52 if _spawned % 2 else -0.52) + randf_range(-0.1, 0.1)
 	if e.radius > 0.7:
 		e.lane = 0.0
-	e.max_hp = float(e.cfg["hp"])
+	e.max_hp = float(e.cfg["hp"]) * hp_mul
 	e.hp = e.max_hp
 	e.height = float(e.cfg["height"])
 	e.phase = randf() * TAU
@@ -153,18 +164,22 @@ func _die(e: Enemy, from: Vector3) -> void:
 	e.dead = true
 	if e.slot >= 0:
 		_slots[e.slot] = null
-	b.kills += 1
+	b.on_kill(e)
 	var big := e.radius > 0.7
 	b.fx.burst(e.pos + Vector3.UP * 0.4, Color("e0402f"), 22 if big else 7, 1.5 if big else 1.0)
 	b.fx.puff(e.pos + Vector3.UP * 0.4, 7 if big else 3, 1.7 if big else 0.9, Color("ffd9c2"))
 	b.fx.spark(e.pos + Vector3.UP * 0.7, 2.6 if big else 1.5)
 	b.world.shake(float(e.cfg["shake"]))
-	b.coins.drop(e.pos, int(e.cfg["gold"]), (e.pos - from).normalized())
+	b.coins.drop(e.pos, b.bonus_gold(int(e.cfg["gold"])), (e.pos - from).normalized())
 
 
 func tick(dt: float) -> void:
 	for id: String in _pools:
 		(_pools[id] as InstPool).begin()
+	_hero = b.hero.position
+	_tint = float(b.mods["slow"]) > 0.0
+	_fight = b.hero.alive and not b.over
+	_turn_k = 1.0 - exp(-10.0 * dt)
 	for e in list:
 		if e.dead:
 			continue
@@ -180,19 +195,24 @@ func _move(e: Enemy, dt: float) -> void:
 	if e.stun > 0.0:
 		e.stun -= dt
 		return
-	var speed := float(e.cfg["speed"])
+	var speed := e.speed
+	if e.slow > 0.0:
+		e.slow -= dt
+		speed *= 0.5
 	var target := e.pos
 	var face := Vector3.ZERO
 	var moving := true
-	var to_hero := b.hero.position - e.pos
-	to_hero.y = 0
-	var fight := b.hero.alive and not b.over and to_hero.length() < e.radius + 0.75
+	var hx := _hero.x - e.pos.x
+	var hz := _hero.z - e.pos.z
+	var reach := e.radius + 0.75
+	var to_hero := Vector3(hx, 0, hz)
+	var fight := _fight and hx * hx + hz * hz < reach * reach
 	if fight:
 		moving = false
 		face = to_hero
 		if e.cd <= 0.0:
 			_strike(e)
-			b.hero.hurt(float(e.cfg["damage"]))
+			b.hero.hurt(e.damage, e)
 	elif b.wall.broken:
 		target = e.pos + Vector3(-e.pos.x * 0.15, 0, -2)
 	elif e.dist < e.length - 0.5:
@@ -210,7 +230,7 @@ func _move(e: Enemy, dt: float) -> void:
 			face = Vector3(0, 0, -1)
 			if e.slot >= 0 and e.slot < COLS and e.cd <= 0.0 and not b.over:
 				_strike(e)
-				b.wall.hurt(float(e.cfg["damage"]), e.pos.x)
+				b.wall.hurt(e.damage, e.pos.x)
 	if moving:
 		var step := target - e.pos
 		step.y = 0
@@ -218,7 +238,7 @@ func _move(e: Enemy, dt: float) -> void:
 		e.pos += step.limit_length(speed * 1.35 * dt)
 		e.phase += dt * speed * 5.0
 	if face.length_squared() > 0.0001:
-		e.yaw = lerp_angle(e.yaw, atan2(face.x, face.z), 1.0 - exp(-10.0 * dt))
+		e.yaw = lerp_angle(e.yaw, atan2(face.x, face.z), _turn_k)
 
 
 func _strike(e: Enemy) -> void:
@@ -242,13 +262,12 @@ func _seek_slot(e: Enemy) -> void:
 func _draw_enemy(e: Enemy, dt: float) -> void:
 	e.flash = maxf(e.flash - dt * 7.0, 0.0)
 	e.lunge = maxf(e.lunge - dt * 4.0, 0.0)
-	var hop := absf(sin(e.phase)) * 0.11
-	var bs := Basis(Vector3.UP, e.yaw) * Basis(Vector3.BACK, sin(e.phase) * 0.13) * Basis(Vector3.RIGHT, 0.08 + sin(e.lunge * PI) * 0.5)
-	var sq := 1.0 + e.flash * 0.14
-	bs = bs.scaled_local(Vector3(sq, 2.0 - sq, sq) * float(e.cfg["scale"]))
-	var fwd := Vector3(sin(e.yaw), 0, cos(e.yaw)) * sin(e.lunge * PI) * 0.3
 	b.world.blob(e.pos, e.radius * 1.25)
 	var pool: InstPool = _pools[e.type]
-	var i := pool.add(Transform3D(bs, e.pos + fwd + Vector3.UP * hop))
+	var c := cos(e.yaw) * e.scale
+	var s := sin(e.yaw) * e.scale
+	var i := pool.add(Transform3D(Vector3(c, 0, -s), Vector3(0, e.scale, 0), Vector3(s, 0, c), e.pos))
 	if i >= 0:
-		pool.multimesh.set_instance_custom_data(i, Color(e.flash * 0.85, 0, 0, 0))
+		pool.multimesh.set_instance_custom_data(i, Color(e.flash * 0.85, fmod(e.phase, TAU), e.lunge, 1.0))
+		if _tint:
+			pool.multimesh.set_instance_color(i, Color(0.55, 0.85, 1.6) if e.slow > 0.0 else Color.WHITE)

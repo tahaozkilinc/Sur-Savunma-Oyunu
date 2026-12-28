@@ -1,7 +1,7 @@
 # Son Fener (Last Lantern) - geçici ad
 
 Dikey ekran, tek elle oynanan sur savunma oyunu. Godot 4.5, GDScript.
-Durum: 1. aşama prototipi + kahraman seçimi ve kalıcı güçlendirme.
+Durum: 2. aşama (kahramanlar, savaş içi güçler, ekipman, yetenek ağacı).
 
 ## Çalıştırma
 Projeyi Godot 4.5 ile aç ve F5'e bas. Fareyle basılı tutup sürüklemek parmak yerine geçer.
@@ -27,6 +27,13 @@ tools/build_models.gd çalıştırılırsa models/ içindeki yer tutucular yenid
 Değerler, ustalıklar, geliştirme fiyatları ve Kor ödülleri data/heroes.json içindedir.
 Modelleri yeniden üretmek (Python 3.13 ve "pip install bpy==5.3.1" gerekir):
     python art/heroes.py [warrior mage ranger] [--render KLASOR]
+
+## Karakter gelişimi
+- data/powers.json: savaşta seviye atlayınca çıkan güç kartları
+- data/items.json: ekipman, kademeler, düşme oranları, birleştirme sayısı
+- data/talents.json: yetenek ağacı ve hesap seviyesi
+Üçü de aynı biçimi kullanır: "add" değere eklenir, "mul" oranla çarpılır. Değer adları data/heroes.json içindedir.
+Simgeyi değiştirmek için assets/icons/AD.png koymak yeterlidir.
 
 ## Otomatik test
     godot --headless --path . res://scenes/battle.tscn --fixed-fps 30 -- --bot --seed=1 --hero=mage

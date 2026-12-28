@@ -43,12 +43,18 @@ func tick(dt: float) -> void:
 		_seek = 0.15
 		_target = b.enemies.nearest(position, float(cfg["range"]), true)
 	var t := _target
-	b.world.glow(position + Vector3.UP * (2.9 + level * 0.4), 0.8 if level == 3 else 0.01)
+	if level == 4:
+		b.world.glow(position + Vector3.UP * 4.3, 1.5 + sin(b.time * 3.0) * 0.15, Color(0.35, 0.75, 1.0))
+		if _head:
+			_head.rotation.y += dt * 1.5
+			_head.position.y = 3.75 + sin(b.time * 2.0) * 0.12
 	if t == null or b.over:
 		return
 	var muzzle := position + Vector3.UP * 2.6
 	var a := atan2(t.pos.x - position.x, t.pos.z - position.z)
-	if _head:
+	if level == 4:
+		muzzle = position + Vector3.UP * 4.3
+	elif _head:
 		_head.rotation.y = lerp_angle(_head.rotation.y, a, 1.0 - exp(-12.0 * dt))
 		var f := Vector3(sin(_head.rotation.y), 0, cos(_head.rotation.y))
 		var base := _head.position
@@ -57,6 +63,11 @@ func tick(dt: float) -> void:
 		_head.position = base
 		muzzle = _head.global_position + Vector3.UP * 0.5 + f * 0.7
 	if _cd <= 0.0:
-		_cd = float(cfg["interval"])
+		_cd = float(cfg["interval"]) / float(b.mods["tower_speed"])
 		_kick = 1.0
-		b.shots.fire("arrow", muzzle, t, float(cfg["damage"]), 26.0)
+		var n := int(cfg["shots"])
+		var list := b.enemies.nearest_many(t.pos, 3.0, n)
+		if list.is_empty():
+			list.append(t)
+		for i in n:
+			b.shots.fire(cfg["projectile"], muzzle, list[i % list.size()], float(cfg["damage"]) * float(b.mods["tower_damage"]), 26.0 - i * 3.0, float(cfg["splash"]))

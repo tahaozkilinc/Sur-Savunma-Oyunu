@@ -139,7 +139,7 @@ func tick(dt: float) -> void:
 	var c := maxi(cost(), 1)
 	var on := active and b.hero.alive and _hero_on()
 	_stand = _stand + dt if on else 0.0
-	if _stand > 0.2 and b.gold > 0:
+	if _stand > 0.08 and b.gold > 0:
 		_flow += dt * maxf(float(c) / 0.9, 18.0)
 		var n := mini(mini(int(_flow), b.gold), remaining())
 		_flow -= int(_flow)
@@ -168,7 +168,7 @@ func tick(dt: float) -> void:
 
 func _hero_on() -> bool:
 	var d := b.hero.position - center()
-	return absf(d.x) < HALF + 0.15 and absf(d.z) < HALF + 0.15
+	return absf(d.x) < HALF + 0.35 and absf(d.z) < HALF + 0.35
 
 
 func _complete() -> void:
@@ -186,6 +186,8 @@ func _complete() -> void:
 				b.add_child(tower)
 				b.towers.append(tower)
 			tower.set_level(built)
+			b.fx.text(position + Vector3.UP * 4.2, tr("W%d" % built), Color("ffe08a"), 56)
+			b.fx.wave(position, 3.2, Color("ffd23e"))
 			b.fx.spark(position + Vector3.UP * 2.0, 4.0)
 			b.fx.burst(position, Color("e8dcc0"), 14, 1.2)
 			b.fx.puff(position + Vector3.UP * 0.3, 12, 2.2)
@@ -199,6 +201,6 @@ func _complete() -> void:
 			built += 1
 			b.fx.spark(position + Vector3.UP, 2.0)
 		"repair":
-			b.wall.repair(float(GameData.towers["repair"]["heal"]))
+			b.wall.repair(float(GameData.towers["repair"]["heal"]) * float(b.mods["repair"]))
 	_appear = 0.3
 	_refresh()

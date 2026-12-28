@@ -1,6 +1,7 @@
 class_name Hero
 extends Node3D
-## Oyuncunun parmagiyla gezdirdigi Bekci. Saldiri ve ozel guc otomatiktir.
+## Oyuncunun parmagiyla gezdirdigi Bekci. Saldiri otomatiktir; ozel guc vurdukca
+## dolar ve oyuncu dugmeye basinca kullanilir.
 ## Sinif farklari data/heroes.json icindeki "attack" ve "special" alanlarindan gelir.
 
 const BOUNDS := Rect2(-10.5, -9.5, 21, 26)
@@ -18,7 +19,9 @@ var alive := true
 var falls := 0
 var respawn := 0.0
 var traveled := 0.0
-var special_cd := 0.0
+var charge := 0.0
+var _aura := 0.0
+var _idle := 0.0
 var _cd := 0.0
 var _safe := 0.0
 var _flash := 0.0
@@ -33,11 +36,10 @@ var _ring: MeshInstance3D
 
 func _ready() -> void:
 	cfg = GameData.heroes[id]
-	stats = SaveData.stats(id)
+	stats = b.mods
 	color = Color(cfg["color"])
 	max_hp = float(stats["hp"])
 	hp = max_hp
-	special_cd = float(stats["special_cooldown"]) * 0.6
 	position = HOME
 	_model = HeroModel.create(cfg["model"])
 	_model.scale = Vector3.ONE * 1.25
@@ -45,8 +47,8 @@ func _ready() -> void:
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	var r := float(stats["range"])
-	tm.inner_radius = r - 0.05
-	tm.outer_radius = r + 0.05
+	tm.inner_radius = 1.0 - 0.05 / r
+	tm.outer_radius = 1.0 + 0.05 / r
 	tm.rings = 56
 	tm.ring_segments = 4
 	var sm := StandardMaterial3D.new()
@@ -55,14 +57,80 @@ func _ready() -> void:
 	sm.albedo_color = Color(color.lightened(0.55), 0.4)
 	tm.material = sm
 	_ring.mesh = tm
-	_ring.scale.y = 0.2
+	_size_ring()
 	_ring.position.y = 0.08
 	add_child(_ring)
 
 
-func hurt(dmg: float) -> void:
+## Yeni guc secilince degerler tazelenir.
+func refresh(s: Dictionary, heal: float) -> void:
+	var grow := float(s["hp"]) - max_hp
+	stats = s
+	max_hp = float(s["hp"])
+	if alive:
+		hp = minf(hp + maxf(grow, 0.0) + max_hp * heal, max_hp)
+	_size_ring()
+
+
+func _size_ring() -> void:
+	_ring.scale = Vector3(float(stats["range"]), 0.8, float(stats["range"]))
+
+
+func charge_ratio() -> float:
+	return clampf(charge / maxf(float(stats["special_need"]), 5.0), 0.0, 1.0)
+
+
+## Normal vurus isabet edince: ozel guc dolar, sans etkileri calisir.
+func on_hit(list: Array, dmg: float) -> void:
+	charge += minf(list.size(), 3.0)
+	for e: EnemySystem.Enemy in list:
+		if randf() < float(stats["slow"]):
+			e.slow = 1.8
+	if not list.is_empty() and randf() < float(stats["chain"]):
+		var from: EnemySystem.Enemy = list[0]
+		var skip := [from]
+		for i in 3:
+			var next: EnemySystem.Enemy = null
+			for c in b.enemies.nearest_many(from.pos, 4.0, 6):
+				if not c in skip:
+					next = c
+					break
+			if next == null:
+				break
+			b.fx.beam(from.pos + Vector3.UP * 0.8, next.pos + Vector3.UP * 0.8)
+			b.enemies.hurt(next, dmg * 0.7, from.pos)
+			skip.append(next)
+			from = next
+
+
+func on_kill() -> void:
+	if alive:
+		hp = minf(hp + float(stats["heal_kill"]), max_hp)
+
+
+func _burn(dt: float) -> void:
+	if float(stats["aura"]) <= 0.0 or b.over:
+		return
+	_aura -= dt
+	if _aura <= 0.0:
+		_aura = 0.7
+		b.fx.wave(position, 3.0, Color(1.0, 0.45, 0.15))
+		for e in b.enemies.within(position, 2.8):
+			b.enemies.hurt(e, float(stats["damage"]) * float(stats["aura"]), position)
+
+
+## Oyuncu dugmeye basti. Yakinda dusman yoksa guc harcanmaz.
+func use_special() -> bool:
+	if not alive or b.over or _busy > 0.0 or charge_ratio() < 1.0:
+		return false
+	return _special()
+
+
+func hurt(dmg: float, by: EnemySystem.Enemy = null) -> void:
 	if not alive:
 		return
+	if by and float(stats["thorns"]) > 0.0:
+		b.enemies.hurt(by, float(stats["damage"]) * float(stats["thorns"]), position)
 	dmg *= 1.0 - clampf(float(stats["armor"]), 0.0, 0.8)
 	hp -= dmg
 	_safe = 0.0
@@ -102,7 +170,7 @@ func tick(dt: float) -> void:
 			b.fx.spark(HOME + Vector3.UP, 3.0)
 			b.fx.wave(HOME, 3.0, color)
 		return
-	special_cd = maxf(special_cd - dt, 0.0)
+	_burn(dt)
 	_safe += dt
 	if _safe > float(stats["regen_delay"]):
 		hp = minf(hp + float(stats["regen_per_sec"]) * dt, max_hp)
@@ -114,7 +182,13 @@ func tick(dt: float) -> void:
 	var want := Vector3.ZERO
 	if not b.over:
 		want = b.world.screen_dir(move) * float(stats["speed"])
-	_vel = _vel.lerp(want, 1.0 - exp(-16.0 * dt))
+		if move != Vector2.ZERO:
+			_idle = 0.0
+		else:
+			_idle += dt
+			want = _assist()
+	# Yon degistirirken eski hiz hemen silinir: kahraman kaymaz.
+	_vel = _vel.lerp(want, 1.0 - exp(-(34.0 if _vel.dot(want) < 0.0 else 24.0) * dt))
 	traveled += _vel.length() * dt
 	position.x = clampf(position.x + _vel.x * dt, BOUNDS.position.x, BOUNDS.end.x)
 	position.z = clampf(position.z + _vel.z * dt, BOUNDS.position.y, BOUNDS.end.y)
@@ -124,6 +198,19 @@ func tick(dt: float) -> void:
 	if not b.over:
 		_fight()
 	_animate(dt)
+
+
+## Parmak kalkinca Savasci yakinindaki dusmana kendisi yurur.
+func _assist() -> Vector3:
+	if cfg["attack"] != "melee" or _idle < 0.12 or b.bot or position.z < 0.6 or hp < max_hp * 0.3:
+		return Vector3.ZERO
+	var e := b.enemies.nearest(position, 5.5)
+	if e == null:
+		return Vector3.ZERO
+	var d := e.pos - position
+	d.y = 0
+	var gap := d.length() - e.radius - 1.3
+	return d.normalized() * float(stats["speed"]) * clampf(gap * 2.0, 0.0, 0.85)
 
 
 func _later(t: float, f: Callable) -> void:
@@ -137,41 +224,50 @@ func _fight() -> void:
 	var t := b.enemies.nearest(position, reach + (0.5 if cfg["attack"] == "melee" else 0.0))
 	if t == null:
 		return
-	if special_cd <= 0.0 and _special():
-		return
 	if _vel.length() < 1.0:
 		_yaw = atan2(t.pos.x - position.x, t.pos.z - position.z)
 	if _cd > 0.0:
 		return
-	_cd = float(stats["attack_interval"])
+	var rate := float(stats["attack_speed"])
+	_cd = float(stats["attack_interval"]) / rate
 	var dmg := float(stats["damage"])
 	match cfg["attack"]:
 		"melee":
-			_model.attack(1.3)
+			_model.attack(1.3 * rate)
 			# Kosarken bile kilic hedefe savrulur.
 			var dir := atan2(t.pos.x - position.x, t.pos.z - position.z)
-			_later(0.13, func() -> void: _slash(dir, dmg))
+			_later(0.13 / rate, func() -> void: _slash(dir, dmg))
 		"orb":
-			_model.attack(1.25)
-			_later(0.2, func() -> void:
+			_model.attack(1.25 * rate)
+			_later(0.2 / rate, func() -> void:
 				for e in b.enemies.nearest_many(position, reach + 1.0, int(stats["shots"])):
-					b.shots.fire("magic_orb", _model.tip("propR", 1.0), e, dmg, 17.0, float(stats["splash"])))
+					b.shots.fire("magic_orb", _model.tip("propR", 1.0), e, dmg * _crit_mul(), 17.0, float(stats["splash"]), _was_crit, true))
 		"arrow":
-			_model.attack(1.3)
-			_later(0.14, func() -> void:
+			_model.attack(1.3 * rate)
+			_later(0.14 / rate, func() -> void:
 				for e in b.enemies.nearest_many(position, reach + 1.0, int(stats["shots"])):
-					var crit := randf() < float(stats["crit"])
-					b.shots.fire("light_arrow", _model.tip("propL", 0.0), e, dmg * (2.2 if crit else 1.0), 27.0, 0.0, crit))
+					b.shots.fire("light_arrow", _model.tip("propL", 0.0), e, dmg * _crit_mul(), 27.0, 0.0, _was_crit, true))
 
 
 func _slash(dir: float, dmg: float) -> void:
 	var r := float(stats["range"])
 	var arc := deg_to_rad(float(stats["arc"]))
 	b.fx.slash(position + Vector3.UP * 0.9, dir, r + 0.35, arc, Color("ffe9a8"))
+	var hit: Array[EnemySystem.Enemy] = []
 	for e in b.enemies.within(position, r + 0.35):
 		if absf(angle_difference(dir, atan2(e.pos.x - position.x, e.pos.z - position.z))) <= arc * 0.5:
-			b.enemies.hurt(e, dmg, position)
+			b.enemies.hurt(e, dmg * _crit_mul(), position, _was_crit)
 			e.stun = maxf(e.stun, float(stats["stun"]))
+			hit.append(e)
+	on_hit(hit, dmg)
+
+
+var _was_crit := false
+
+
+func _crit_mul() -> float:
+	_was_crit = randf() < float(stats["crit"])
+	return float(stats["crit_power"]) if _was_crit else 1.0
 
 
 func _special() -> bool:
@@ -179,7 +275,7 @@ func _special() -> bool:
 	match cfg["special"]:
 		"whirl":
 			var r := float(stats["special_radius"])
-			if b.enemies.within(position, r).size() < 3:
+			if b.enemies.within(position, r).is_empty():
 				return false
 			_busy = 0.75
 			for i in 3:
@@ -192,7 +288,7 @@ func _special() -> bool:
 			_later(0.6, func() -> void: b.fx.wave(position, r + 0.8, Color("ffe9a8")))
 		"starfall":
 			var list := b.enemies.nearest_many(position, 11.0, 200)
-			if list.size() < 4:
+			if list.is_empty():
 				return false
 			_busy = 0.9
 			var rad := float(stats["special_radius"])
@@ -203,7 +299,7 @@ func _special() -> bool:
 						var e: EnemySystem.Enemy = c.pick_random()
 						b.shots.fire("magic_orb", e.pos + Vector3(2.5, 11, -1), e, dmg, 26.0, rad))
 		"volley":
-			if b.enemies.within(position, float(stats["range"]) + 2.0).size() < 4:
+			if b.enemies.within(position, float(stats["range"]) + 2.0).is_empty():
 				return false
 			_busy = 0.7
 			var n := int(stats["special_count"])
@@ -214,7 +310,7 @@ func _special() -> bool:
 						break
 					b.shots.fire("light_arrow", _model.tip("propL", 0.2), c[i % c.size()], dmg, 24.0, 0.0, true)
 				b.world.shake(0.2))
-	special_cd = float(stats["special_cooldown"])
+	charge = 0.0
 	_model.special()
 	b.fx.wave(position, 2.4, color)
 	return true

@@ -5,6 +5,9 @@ var heroes: Dictionary
 var enemies: Dictionary
 var towers: Dictionary
 var levels: Dictionary
+var powers: Dictionary
+var items: Dictionary
+var talents: Dictionary
 var show_fps := false
 
 
@@ -13,6 +16,9 @@ func _ready() -> void:
 	enemies = _load("enemies")
 	towers = _load("towers")
 	levels = _load("levels")
+	powers = _load("powers")
+	items = _load("items")
+	talents = _load("talents")
 	var strings := _load("strings")
 	for lang: String in strings:
 		var t := Translation.new()

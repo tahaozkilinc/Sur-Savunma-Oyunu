@@ -9,6 +9,11 @@ var mat: ShaderMaterial
 var _tree: AnimationTree
 var _skel: Skeleton3D
 var _run := 0.0
+var _bones := PackedInt32Array()
+var _binds: Array[Transform3D] = []
+var _rows := PackedVector4Array()
+
+static var _meshes := {}
 
 
 static func create(id: String) -> HeroModel:
@@ -20,13 +25,25 @@ static func create(id: String) -> HeroModel:
 func _build(id: String) -> void:
 	var root: Node3D = (load("res://models/heroes/%s.glb" % id) as PackedScene).instantiate()
 	add_child(root)
-	mat = (load("res://models/toon_material.tres") as ShaderMaterial).duplicate()
+	mat = ShaderMaterial.new()
+	mat.shader = load("res://shaders/toon_skin.gdshader")
 	# Kahramanin yuzu golgede kalmasin: isik biraz onden gelir.
 	mat.set_shader_parameter("sun", Vector3(0.42, 0.70, 0.58))
-	for m in root.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).material_override = mat
-		(m as MeshInstance3D).extra_cull_margin = 3.0
 	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
+	var src: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
+	for i in src.skin.get_bind_count():
+		var bone := _skel.find_bone(src.skin.get_bind_name(i)) if src.skin.get_bind_name(i) else src.skin.get_bind_bone(i)
+		_bones.append(bone)
+		_binds.append(src.skin.get_bind_pose(i))
+	_rows.resize(48)
+	if not _meshes.has(id):
+		_meshes[id] = _flatten(src.mesh)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _meshes[id]
+	mi.material_override = mat
+	mi.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 5, 4))
+	_skel.add_child(mi)
+	src.free()
 	var player: AnimationPlayer = root.find_children("*", "AnimationPlayer", true, false)[0]
 	var skel_path := str(root.get_path_to(_skel))
 	var bt := AnimationNodeBlendTree.new()
@@ -65,6 +82,53 @@ func _build(id: String) -> void:
 	root.add_child(_tree)
 	_tree.anim_player = _tree.get_path_to(player)
 	_tree.active = true
+
+
+## Kemik agirliklarini normal kose verisine tasir (en guclu iki kemik yeter).
+static func _flatten(src: Mesh) -> ArrayMesh:
+	var a := src.surface_get_arrays(0)
+	var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	uv.resize(n)
+	uv2.resize(n)
+	for i in n:
+		var o := i * 4
+		var first := o
+		var second := -1
+		for k in range(o, o + 4):
+			if w[k] > w[first]:
+				first = k
+		for k in range(o, o + 4):
+			if k != first and w[k] > 0.01 and (second < 0 or w[k] > w[second]):
+				second = k
+		if second < 0:
+			uv[i] = Vector2(bones[first], bones[first])
+		else:
+			uv[i] = Vector2(bones[first], bones[second])
+			uv2[i] = Vector2(w[second] / (w[first] + w[second]), 0)
+	a[Mesh.ARRAY_BONES] = null
+	a[Mesh.ARRAY_WEIGHTS] = null
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = uv2
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+func _process(_dt: float) -> void:
+	if not is_visible_in_tree():
+		return
+	for i in _bones.size():
+		var t := _skel.get_bone_global_pose(_bones[i]) * _binds[i]
+		var bs := t.basis
+		var o := t.origin
+		_rows[i * 3] = Vector4(bs.x.x, bs.y.x, bs.z.x, o.x)
+		_rows[i * 3 + 1] = Vector4(bs.x.y, bs.y.y, bs.z.y, o.y)
+		_rows[i * 3 + 2] = Vector4(bs.x.z, bs.y.z, bs.z.z, o.z)
+	mat.set_shader_parameter("bones", _rows)
 
 
 func set_run(amount: float, dt: float) -> void:

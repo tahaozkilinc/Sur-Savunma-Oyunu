@@ -15,8 +15,8 @@ func _ready() -> void:
 
 
 func _done(won: bool, stars: int) -> void:
-	print("BOT mode=%s won=%s stars=%d time=%.0f kills=%d wall=%.0f%% falls=%d gold_left=%d towers=%s archers=%d peak=%d" % [
-		mode if mode else "play", won, stars, b.time, b.kills, b.wall.hp / b.wall.max_hp * 100, b.hero.falls, b.gold,
+	print("BOT mode=%s won=%s stars=%d time=%.0f kills=%d wall=%.0f%% lv=%d falls=%d gold_left=%d towers=%s archers=%d peak=%d" % [
+		mode if mode else "play", won, stars, b.time, b.kills, b.wall.hp / b.wall.max_hp * 100, b.xp_level, b.hero.falls, b.gold,
 		b.towers.map(func(t: Tower) -> int: return t.level), b.archers.size(), _peak])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
@@ -32,6 +32,8 @@ func _process(_dt: float) -> void:
 		print("BOT zaman asimi")
 		get_tree().quit(1)
 	var h := b.hero
+	if mode != "lazy" and h.charge_ratio() >= 1.0 and b.enemies.within(h.position, 4.0 if h.id == "warrior" else 7.0).size() >= 4:
+		h.use_special()
 	if mode == "lazy" and not b.towers.is_empty():
 		h.move = Vector2.ZERO
 		return

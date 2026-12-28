@@ -16,7 +16,7 @@ var _mat: ShaderMaterial
 
 
 func _ready() -> void:
-	max_hp = float(b.level["wall_hp"])
+	max_hp = float(b.level["wall_hp"]) * float(b.mods["wall_hp"])
 	hp = max_hp
 	_mat = (load("res://models/toon_material.tres") as ShaderMaterial).duplicate()
 	for i in 12:
@@ -77,6 +77,8 @@ func _update() -> void:
 
 func tick(dt: float) -> void:
 	_t += dt
+	if not broken and hp < max_hp and float(b.mods["wall_regen"]) > 0.0:
+		hp = minf(hp + max_hp * float(b.mods["wall_regen"]) * dt, max_hp)
 	_shake = maxf(_shake - dt * 4.0, 0.0)
 	_mat.set_shader_parameter("flash", _shake * 0.25)
 	position.z = sin(_t * 60.0) * 0.05 * _shake

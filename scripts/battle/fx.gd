@@ -19,6 +19,8 @@ var _waves: Array[MeshInstance3D] = []
 var _wave_t := PackedFloat32Array()
 var _wave_len := PackedFloat32Array()
 var _wave_i := 0
+var beams: Array[Array] = []
+var _beam_pool: InstPool
 
 
 ## Genisleyen isik halkasi.
@@ -72,15 +74,48 @@ func _ready() -> void:
 		_waves.append(m)
 	_wave_t.resize(WAVES)
 	_wave_len.resize(WAVES)
+	var bm := BoxMesh.new()
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.albedo_color = Color(0.75, 0.95, 1.0)
+	bm.material = bmat
+	_beam_pool = InstPool.create(self, bm, 120)
 	_shard_pool = InstPool.create(self, GameData.model_mesh("shard"), MAX_SHARDS, true, false, false)
 	_puff_pool = InstPool.create(self, GameData.model_mesh("puff"), 70, true)
 	_spark_pool = InstPool.create(self, GameData.model_mesh("spark"), 60, false, false, false)
+
+
+## Dusmandan dusmana sicrayan simsek.
+func beam(a: Vector3, c: Vector3) -> void:
+	if beams.size() < 30:
+		beams.append([a, c, 0.18])
+
+
+func _tick_beams(dt: float) -> void:
+	_beam_pool.begin()
+	for e in beams:
+		e[2] -= dt
+		var a: Vector3 = e[0]
+		var d: Vector3 = e[1] - a
+		var l := d.length()
+		if l < 0.1:
+			continue
+		var side := d.cross(Vector3.UP).normalized()
+		var from := a
+		for i in 4:
+			var to := a + d * (i + 1) / 4.0 + (side * randf_range(-0.25, 0.25) if i < 3 else Vector3.ZERO)
+			var s := to - from
+			_beam_pool.add(Transform3D(Basis.looking_at(s.normalized()).scaled_local(Vector3(0.13, 0.13, s.length())), (from + to) * 0.5))
+			from = to
+	_beam_pool.end()
+	beams = beams.filter(func(e: Array) -> bool: return e[2] > 0.0)
 
 
 func prewarm(pos: Vector3) -> void:
 	burst(pos - Vector3.UP * 3.0, Color.WHITE, 1)
 	slash(pos - Vector3.UP * 3.0, 0.0, 1.0, 1.0, Color.WHITE)
 	spark(pos - Vector3.UP * 3.0)
+	beam(pos - Vector3.UP * 3.0, pos - Vector3.UP * 3.0 + Vector3.RIGHT)
 	puff(pos - Vector3.UP * 3.0, 1)
 
 
@@ -122,6 +157,7 @@ func text(pos: Vector3, s: String, col: Color, size := 40) -> void:
 
 func tick(dt: float) -> void:
 	_tick_waves(dt)
+	_tick_beams(dt)
 	_shard_pool.begin()
 	for e in shards:
 		e["l"] -= dt

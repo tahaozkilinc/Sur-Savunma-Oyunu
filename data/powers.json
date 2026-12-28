@@ -1,0 +1,25 @@
+{
+  "xp_base": 10, "xp_step": 7, "choices": 3,
+  "list": {
+    "damage":  {"icon": "sword", "max": 5, "weight": 10, "mul": {"damage": 0.20}},
+    "haste":   {"icon": "bolt", "max": 5, "weight": 10, "mul": {"attack_speed": 0.15}},
+    "vigor":   {"icon": "heart", "max": 4, "weight": 8, "mul": {"hp": 0.25}, "heal": 0.35},
+    "swift":   {"icon": "boot", "max": 3, "weight": 6, "mul": {"speed": 0.08, "pickup_radius": 0.25}},
+    "fortune": {"icon": "coin", "max": 3, "weight": 7, "add": {"gold_bonus": 0.15}, "mul": {"pickup_radius": 0.25}},
+    "crit":    {"icon": "star", "max": 4, "weight": 8, "add": {"crit": 0.10}},
+    "leech":   {"icon": "drop", "max": 3, "weight": 6, "add": {"heal_kill": 2.0}},
+    "aura":    {"icon": "flame", "max": 4, "weight": 8, "add": {"aura": 0.35}},
+    "chain":   {"icon": "chain", "max": 4, "weight": 8, "add": {"chain": 0.16}},
+    "frost":   {"icon": "snow", "max": 3, "weight": 7, "add": {"slow": 0.20}},
+    "thorns":  {"icon": "thorn", "max": 3, "weight": 5, "add": {"thorns": 0.8, "armor": 0.05}},
+    "focus":   {"icon": "orb", "max": 4, "weight": 8, "mul": {"special_power": 0.20, "special_need": -0.10}},
+    "towers":  {"icon": "tower", "max": 4, "weight": 9, "mul": {"tower_damage": 0.20, "tower_speed": 0.10}},
+    "mend":    {"icon": "wall", "max": 9, "weight": 6, "wall_heal": 0.30},
+    "cleave":  {"icon": "swords", "max": 3, "weight": 10, "hero": "warrior", "add": {"arc": 45, "range": 0.35}},
+    "stagger": {"icon": "shield", "max": 2, "weight": 7, "hero": "warrior", "add": {"stun": 0.22, "armor": 0.06}},
+    "blast":   {"icon": "orb", "max": 3, "weight": 10, "hero": "mage", "add": {"splash": 0.4}},
+    "twin":    {"icon": "star", "max": 2, "weight": 5, "hero": "mage", "add": {"shots": 1}},
+    "multi":   {"icon": "bow", "max": 2, "weight": 6, "hero": "ranger", "add": {"shots": 1}},
+    "eagle":   {"icon": "arrow", "max": 3, "weight": 9, "hero": "ranger", "mul": {"range": 0.12, "damage": 0.10}}
+  }
+}

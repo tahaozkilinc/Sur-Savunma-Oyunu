@@ -41,4 +41,9 @@ func _run() -> void:
 		for i in 3:
 			await process_frame
 		root.get_texture().get_image().save_png(out + "/shot_ui.png")
+		scene.hud._set_pause(false)
+		scene.hud.show_powers(scene.roll_powers(3))
+		for i in 12:
+			await process_frame
+		root.get_texture().get_image().save_png(out + "/shot_powers.png")
 	quit()

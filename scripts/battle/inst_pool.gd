@@ -14,6 +14,8 @@ static func create(parent: Node, mesh_res: Mesh, cap: int, colors := false, cust
 	mm.use_colors = colors or custom
 	mm.use_custom_data = custom
 	mm.mesh = mesh_res
+	# Sinir kutusu her karede yeniden hesaplanmasin.
+	mm.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 30, 120))
 	mm.instance_count = cap
 	mm.visible_instance_count = 0
 	if mm.use_colors:

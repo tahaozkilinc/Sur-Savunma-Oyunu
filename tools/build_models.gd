@@ -107,6 +107,16 @@ func units() -> void:
 		g.cyl(MeshKit.at(s4 * 1.02, 0.6, 0.14), 0.18, 0.14, 0.5, CLAY_L, 8)
 		g.ball(MeshKit.at(s4 * 1.04, 0.5, 0.18), 0.28, CLAY_D, 8, 6)
 	save("clay_brute", {"Body": g})
+	# Kil komutan: devin tacli, pelerinli hali (oyunda buyuk olcekte).
+	g.lathe(MeshKit.at(0, 1.56, 0), [Vector2(0.5, 0), Vector2(0.56, 0.02), Vector2(0.58, 0.2), Vector2(0.5, 0.2)], 12, GOLD)
+	for i in 6:
+		var ca := TAU * i / 6
+		g.lathe(MeshKit.at(sin(ca) * 0.54, 1.72, cos(ca) * 0.54), [Vector2(0.13, 0), Vector2(0, 0.36)], 4, GOLD)
+		g.ball(MeshKit.at(sin(ca) * 0.57, 1.68, cos(ca) * 0.57), 0.08, EYE if i % 2 else Color(0.4, 0.85, 1.0, 0.5), 6, 4)
+	for i in 5:
+		var cb := -0.8 + i * 0.4
+		g.box(MeshKit.at(sin(cb) * 0.95, 0.85, -cos(cb) * 0.95, Vector3(10, -rad_to_deg(cb), 0)), Vector3(0.44, 1.2, 0.08), Color("5b2a86") if i % 2 else Color("6f37a0"), 0.03)
+	save("clay_captain", {"Body": g})
 
 	# Koylu okcu.
 	var ar := MeshKit.new()
@@ -167,39 +177,7 @@ func buildings() -> void:
 			g.box(MeshKit.at(0.9, 0.08, 0.7, Vector3(0, 40, 0)), Vector3(1.1, 0.12, 0.3), WOOD, 0.04)
 		save("gate_broken" if broken else "gate", {"Body": g})
 
-	# Ok kulesi: tas govde, ahsap teras, ustunde donen balista. 3 seviye.
-	for lv: int in [1, 2, 3]:
-		var b := MeshKit.new()
-		var h := 1.5 + lv * 0.4
-		var r := 0.72 + lv * 0.05
-		b.lathe(MeshKit.at(0, 0, 0), [Vector2(r * 1.25, 0), Vector2(r * 1.2, 0.3), Vector2(r * 1.02, 0.36), Vector2(r * 0.88, h), Vector2(0, h)], 10, STONE)
-		for i in 9:
-			var a := i * 2.4
-			var y := 0.55 + fmod(i * 0.37, h - 0.8)
-			b.box(MeshKit.at(sin(a) * r * 0.95, y, cos(a) * r * 0.95, Vector3(0, rad_to_deg(a), 0)), Vector3(0.36, 0.2, 0.12), STONE_D if i % 2 else STONE.lightened(0.15), 0.04)
-		b.box(MeshKit.at(0, 0.55, r * 1.02), Vector3(0.46, 0.8, 0.12), WOOD_D, 0.05)
-		b.cyl(MeshKit.at(0, h, 0), r * 1.0, r * 1.3, 0.22, WOOD, 10)
-		for i in 10:
-			var a3 := TAU * i / 10
-			b.box(MeshKit.at(sin(a3) * r * 1.2, h + 0.36, cos(a3) * r * 1.2, Vector3(0, rad_to_deg(a3), 0)), Vector3(0.3, 0.34, 0.12), WOOD_L if i % 2 else WOOD, 0.04)
-		b.box(MeshKit.at(0, h - 0.35, r * 0.98, Vector3(-6, 0, 0)), Vector3(0.62, 0.8, 0.06), [BLUE, BLUE, Color("8a4fd0")][lv - 1], 0.02)
-		b.ball(MeshKit.at(0, h - 0.32, r * 1.02, Vector3.ZERO, Vector3(1, 1, 0.4)), 0.16, GOLD, 8, 5)
-		if lv >= 2:
-			b.lathe(MeshKit.at(0, h * 0.55, 0), [Vector2(r * 0.95, 0), Vector2(r * 1.07, 0.03), Vector2(r * 1.05, 0.15), Vector2(r * 0.9, 0.18)], 10, GOLD_D)
-		var t := MeshKit.new()
-		var k := 0.85 + lv * 0.13
-		t.cyl(MeshKit.at(0, 0, 0), 0.2, 0.16, 0.4, WOOD_D, 8)
-		t.box(MeshKit.at(0, 0.5, 0.1), Vector3(0.24, 0.2, 1.5) * k, WOOD, 0.05)
-		t.box(MeshKit.at(0, 0.62, 0.1), Vector3(0.1, 0.08, 1.4) * k, WOOD_L, 0.02)
-		for s: float in [-1.0, 1.0]:
-			t.box(MeshKit.at(s * 0.34 * k, 0.52, 0.66 * k, Vector3(0, s * 18, 0)), Vector3(0.62, 0.15, 0.17) * k, WOOD_L, 0.05)
-			t.box(MeshKit.at(s * 0.76 * k, 0.52, 0.44 * k, Vector3(0, s * 48, 0)), Vector3(0.46, 0.12, 0.13) * k, WOOD_L, 0.04)
-			t.box(MeshKit.at(s * 0.44 * k, 0.55, 0.02, Vector3(0, s * -38, 0)), Vector3(1.05, 0.035, 0.035) * k, ROPE, 0.01)
-		t.box(MeshKit.at(0, 0.5, 0.74 * k), Vector3(0.34, 0.28, 0.2) * k, [BLUE, GOLD_D, GOLD][lv - 1], 0.06)
-		if lv == 3:
-			t.box(MeshKit.at(0, 0.82, -0.2), Vector3(0.34, 0.3, 0.5), WOOD_D, 0.05)
-			t.ball(MeshKit.at(0, 1.05, -0.2), 0.13, LIGHT, 8, 5)
-		save("arrow_tower_%d" % lv, {"Base": b, "Head": t}, {"Head": Vector3(0, h + 0.2, 0)})
+	_towers()
 
 	# Son Fener: koyun ortasindaki buyuk fener kulesi.
 	var f := MeshKit.new()
@@ -394,3 +372,107 @@ func items() -> void:
 		for s3: float in [-1.0, 1.0]:
 			u.box(base * MeshKit.at(s3 * 0.2, 0.64, 0, Vector3(0, 0, -s3 * 45)), Vector3(0.74, 0.3, 0.2), col, 0.05)
 		save(id, {"Body": u})
+
+
+func _bow(t: MeshKit, x: float, k: float, col: Color) -> void:
+	t.box(MeshKit.at(x, 0.5, 0.1), Vector3(0.24, 0.2, 1.5) * k, WOOD, 0.05)
+	t.box(MeshKit.at(x, 0.62, 0.1), Vector3(0.1, 0.08, 1.4) * k, WOOD_L, 0.02)
+	for s: float in [-1.0, 1.0]:
+		t.box(MeshKit.at(x + s * 0.34 * k, 0.52, 0.66 * k, Vector3(0, s * 18, 0)), Vector3(0.62, 0.15, 0.17) * k, WOOD_L, 0.05)
+		t.box(MeshKit.at(x + s * 0.76 * k, 0.52, 0.44 * k, Vector3(0, s * 48, 0)), Vector3(0.46, 0.12, 0.13) * k, WOOD_L, 0.04)
+		t.box(MeshKit.at(x + s * 0.44 * k, 0.55, 0.02, Vector3(0, s * -38, 0)), Vector3(1.05, 0.035, 0.035) * k, ROPE, 0.0)
+	t.box(MeshKit.at(x, 0.5, 0.74 * k), Vector3(0.34, 0.28, 0.2) * k, col, 0.06)
+
+
+func _bricks(b: MeshKit, r0: float, r1: float, y0: float, y1: float, n: int, col: Color) -> void:
+	for i in n:
+		var a := i * 2.4
+		var y := lerpf(y0, y1, fmod(i * 0.37, 1.0))
+		var r := lerpf(r0, r1, (y - y0) / (y1 - y0))
+		b.box(MeshKit.at(sin(a) * r, y, cos(a) * r, Vector3(0, rad_to_deg(a), 0)), Vector3(0.36, 0.2, 0.12), col.darkened(0.16) if i % 2 else col.lightened(0.15), 0.04)
+
+
+## Dort seviye, dort ayri siluet: ahsap iskele, tas kule, catili burc, isik kulesi.
+func _towers() -> void:
+	# 1: ahsap gozcu iskelesi
+	var b := MeshKit.new()
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			b.box(MeshKit.at(x * 0.56, 0.75, z * 0.56, Vector3(z * -7, 0, x * 7)), Vector3(0.17, 1.6, 0.17), WOOD_D, 0.04)
+	for i in 4:
+		var side := Transform3D(Basis(Vector3.UP, i * PI / 2), Vector3.ZERO)
+		b.box(side * MeshKit.at(0, 0.7, 0.62, Vector3(0, 0, 38 if i % 2 else -38)), Vector3(1.35, 0.1, 0.08), WOOD_L, 0.02)
+		for j in 4:
+			b.box(side * MeshKit.at(-0.54 + j * 0.36, 1.82, 0.72), Vector3(0.3, 0.42, 0.08), WOOD_L if (i + j) % 2 else WOOD, 0.03)
+	b.box(MeshKit.at(0, 1.56, 0), Vector3(1.6, 0.14, 1.6), WOOD, 0.04)
+	b.box(MeshKit.at(0.1, 0.8, 0.86, Vector3(-9, 0, 0)), Vector3(0.05, 1.6, 0.05), WOOD_L, 0.0)
+	b.box(MeshKit.at(-0.25, 0.8, 0.86, Vector3(-9, 0, 0)), Vector3(0.05, 1.6, 0.05), WOOD_L, 0.0)
+	for i in 5:
+		b.box(MeshKit.at(-0.075, 0.2 + i * 0.3, 0.97 - i * 0.048), Vector3(0.36, 0.05, 0.05), WOOD_L, 0.0)
+	b.box(MeshKit.at(-0.72, 2.3, -0.72), Vector3(0.07, 1.4, 0.07), WOOD_D, 0.0)
+	b.box(MeshKit.at(-0.42, 2.76, -0.72), Vector3(0.56, 0.36, 0.04), BLUE, 0.0)
+	var t := MeshKit.new()
+	t.cyl(MeshKit.at(0, 0, 0), 0.13, 0.1, 0.5, WOOD_D, 6)
+	_bow(t, 0, 0.78, WOOD_D)
+	save("arrow_tower_1", {"Base": b, "Head": t}, {"Head": Vector3(0, 1.62, 0)})
+
+	# 2: yuvarlak tas kule, mazgalli
+	b = MeshKit.new()
+	b.lathe(MeshKit.at(0, 0, 0), [Vector2(1.06, 0), Vector2(1.0, 0.3), Vector2(0.86, 0.36), Vector2(0.76, 2.1), Vector2(0, 2.1)], 12, STONE)
+	_bricks(b, 0.86, 0.78, 0.55, 1.85, 11, STONE)
+	b.box(MeshKit.at(0, 0.55, 0.86), Vector3(0.46, 0.8, 0.12), WOOD_D, 0.05)
+	b.lathe(MeshKit.at(0, 1.98, 0), [Vector2(0.78, 0), Vector2(1.04, 0.2), Vector2(1.04, 0.36), Vector2(0, 0.36)], 12, STONE_D)
+	for i in 8:
+		var a := TAU * i / 8
+		b.box(MeshKit.at(sin(a) * 0.93, 2.5, cos(a) * 0.93, Vector3(0, rad_to_deg(a), 0)), Vector3(0.4, 0.4, 0.2), STONE.lightened(0.1), 0.05)
+	b.box(MeshKit.at(0, 1.62, 0.84, Vector3(-5, 0, 0)), Vector3(0.6, 0.86, 0.06), BLUE, 0.02)
+	b.ball(MeshKit.at(0, 1.66, 0.88, Vector3.ZERO, Vector3(1, 1, 0.4)), 0.16, GOLD, 8, 5)
+	t = MeshKit.new()
+	t.cyl(MeshKit.at(0, 0, 0), 0.2, 0.16, 0.5, WOOD_D, 8)
+	_bow(t, 0, 1.08, GOLD_D)
+	save("arrow_tower_2", {"Base": b, "Head": t}, {"Head": Vector3(0, 2.34, 0)})
+
+	# 3: kare burc, kose kuleleri, mavi sivri cati, cift balista
+	b = MeshKit.new()
+	b.box(MeshKit.at(0, 0.2, 0), Vector3(2.0, 0.4, 2.0), STONE_D, 0.08)
+	b.box(MeshKit.at(0, 1.4, 0), Vector3(1.56, 2.3, 1.56), STONE.lightened(0.06), 0.08)
+	b.box(MeshKit.at(0, 2.6, 0), Vector3(2.0, 0.26, 2.0), STONE_D, 0.06)
+	b.box(MeshKit.at(0, 0.8, 0.8), Vector3(0.54, 0.9, 0.12), WOOD_D, 0.06)
+	b.box(MeshKit.at(0, 1.85, 0.82), Vector3(0.7, 0.95, 0.06), BLUE, 0.02)
+	b.ball(MeshKit.at(0, 1.9, 0.86, Vector3.ZERO, Vector3(1, 1, 0.4)), 0.2, GOLD, 8, 5)
+	for i in 4:
+		var side := Transform3D(Basis(Vector3.UP, i * PI / 2), Vector3.ZERO)
+		b.cyl(side * MeshKit.at(0.86, 0.3, 0.86), 0.26, 0.23, 2.5, STONE, 8)
+		b.box(side * MeshKit.at(0.8, 3.35, 0.8), Vector3(0.14, 1.4, 0.14), WOOD_D, 0.03)
+		b.box(side * MeshKit.at(0, 2.86, 0.92), Vector3(1.4, 0.3, 0.12), STONE.lightened(0.1), 0.04)
+		b.box(side * MeshKit.at(0, 1.2, 0.8), Vector3(1.6, 0.1, 0.06), GOLD_D, 0.0)
+	b.lathe(MeshKit.at(0, 3.95, 0, Vector3(0, 45, 0)), [Vector2(1.55, 0), Vector2(1.5, 0.1), Vector2(0.85, 0.75), Vector2(0.0, 1.75)], 4, BLUE, false)
+	b.ball(MeshKit.at(0, 5.7, 0), 0.15, GOLD, 8, 5)
+	t = MeshKit.new()
+	t.cyl(MeshKit.at(0, 0, 0), 0.22, 0.2, 0.42, WOOD_D, 8)
+	t.box(MeshKit.at(0, 0.36, 0), Vector3(1.0, 0.12, 0.3), WOOD_D, 0.04)
+	_bow(t, -0.42, 0.74, GOLD)
+	_bow(t, 0.42, 0.74, GOLD)
+	save("arrow_tower_3", {"Base": b, "Head": t}, {"Head": Vector3(0, 2.72, 0)})
+
+	# 4: isik kulesi: beyaz tas, altin kusaklar, ustunde donen kristal
+	var white := Color("efe6d8")
+	b = MeshKit.new()
+	b.lathe(MeshKit.at(0, 0, 0), [Vector2(1.3, 0), Vector2(1.26, 0.22), Vector2(1.08, 0.24), Vector2(1.04, 0.5), Vector2(0.84, 0.56), Vector2(0.56, 2.7), Vector2(0.98, 3.2), Vector2(1.0, 3.36), Vector2(0, 3.36)], 12, white)
+	for y: float in [0.62, 1.55, 2.6]:
+		var r := lerpf(0.84, 0.57, (y - 0.56) / 2.14)
+		b.lathe(MeshKit.at(0, y, 0), [Vector2(r, 0), Vector2(r + 0.12, 0.03), Vector2(r + 0.1, 0.16), Vector2(r - 0.04, 0.2)], 12, GOLD)
+	for i in 4:
+		var side := Transform3D(Basis(Vector3.UP, i * PI / 2), Vector3.ZERO)
+		b.box(side * MeshKit.at(0, 0.7, 1.0, Vector3(-20, 0, 0)), Vector3(0.24, 1.3, 0.34), white.darkened(0.08), 0.05)
+		b.box(side * MeshKit.at(0, 2.1, 0.68), Vector3(0.22, 0.6, 0.08), Color(0.45, 0.85, 1.0, 0.5), 0.04)
+		var horn := side * MeshKit.at(0.66, 3.3, 0.66, Vector3(0, 45, 0))
+		b.box(horn * MeshKit.at(0, 0.45, 0.06, Vector3(14, 0, 0)), Vector3(0.18, 0.95, 0.18), GOLD, 0.04)
+		b.box(horn * MeshKit.at(0, 1.1, 0.05, Vector3(-28, 0, 0)), Vector3(0.13, 0.55, 0.13), GOLD, 0.03)
+	b.lathe(MeshKit.at(0, 3.36, 0), [Vector2(0.6, 0), Vector2(0.5, 0.14), Vector2(0, 0.14)], 10, Color(0.5, 0.9, 1.0, 0.5))
+	t = MeshKit.new()
+	t.lathe(MeshKit.at(0, -0.1, 0), [Vector2(0, 0), Vector2(0.4, 0.62), Vector2(0, 1.4)], 6, Color(0.45, 0.88, 1.0, 0.5), false)
+	for i in 3:
+		var a := TAU * i / 3
+		t.lathe(MeshKit.at(sin(a) * 0.72, 0.4, cos(a) * 0.72), [Vector2(0, 0), Vector2(0.11, 0.17), Vector2(0, 0.38)], 5, Color(1.0, 0.86, 0.42, 0.5), false)
+	save("arrow_tower_4", {"Base": b, "Head": t}, {"Head": Vector3(0, 3.75, 0)})

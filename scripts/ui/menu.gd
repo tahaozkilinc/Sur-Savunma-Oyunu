@@ -1,55 +1,73 @@
 class_name Menu
 extends Node3D
-## Karakter secimi ve kalici guclendirme ekrani.
+## Ana menu: savas, kahraman, ekipman, yetenek ve ayarlar sekmeleri.
 
 const SPACING := 7.0
+const NAV_H := 176.0
+const TABS := [["items", "armor", "TAB_ITEMS"], ["hero", "helm", "TAB_HERO"], ["home", "swords", "TAB_HOME"], ["talents", "tree", "TAB_TALENTS"], ["settings", "gear", "TAB_SETTINGS"]]
 
+var tab := "home"
 var _index := 0
 var _order: Array
 var _heroes: Array[HeroModel] = []
 var _cam: Camera3D
 var _cam_x := 0.0
-var _spin := 0.0
-var _drag := -1
+var _band := Vector2(0.2, 0.6)
+var _sky: ShaderMaterial
+var _embers: InstPool
+var _drag := false
 var _drag_from := Vector2.ZERO
-var _swiped := false
+var _t := 0.0
 var _root: Control
-var _ember: Label
-var _name: Label
-var _level: Label
-var _desc: Label
-var _special: Label
-var _tabs: Array[Button] = []
-var _rows := {}
-var _mastery: Array[Label] = []
-var _panel_style: StyleBoxFlat
-var _panel: PanelContainer
+var _top: Control
+var _page: Control
+var _nav: Control
+var _sheet_top := 0.0
+var _picked := ""      # ekipman sayfasinda secili parca
+var _glow_mat: Mesh
 
 
 func _ready() -> void:
 	_order = GameData.heroes["order"]
 	_index = maxi(_order.find(SaveData.hero), 0)
+	_cam_x = _index * SPACING
 	_stage()
-	_ui()
-	_select(_index, true)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_root)
+	get_viewport().size_changed.connect(rebuild, CONNECT_DEFERRED)
 	add_child(Quality.new())
+	rebuild()
+	_band = _want_band()
 
 
 # ------------------------------------------------------------- 3D sahne
 func _stage() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("bfe6f2")
 	var we := WorldEnvironment.new()
-	we.environment = env
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color("7fcb62")
 	add_child(we)
+	var sky := MeshInstance3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(90, 60)
+	sky.mesh = sq
+	sky.position = Vector3(7, 8, -26)
+	_sky = ShaderMaterial.new()
+	_sky.shader = load("res://shaders/menu_sky.gdshader")
+	sky.material_override = _sky
+	add_child(sky)
 	for i in _order.size():
 		var x := i * SPACING
 		var col := Color(GameData.heroes[_order[i]]["color"])
 		var k := MeshKit.new()
-		k.lathe(MeshKit.at(x, 0, 0), [Vector2(1.75, -0.75), Vector2(1.7, -0.2), Vector2(1.55, -0.12), Vector2(0, -0.12)], 28, Color("8f8d99"))
+		k.lathe(MeshKit.at(x, 0, 0), [Vector2(1.95, -0.75), Vector2(1.9, -0.45), Vector2(1.7, -0.4), Vector2(1.7, -0.2), Vector2(1.55, -0.12), Vector2(0, -0.12)], 28, Color("7c7a8c"))
 		k.lathe(MeshKit.at(x, 0, 0), [Vector2(1.5, -0.14), Vector2(1.46, 0), Vector2(1.3, 0.0), Vector2(0, 0.0)], 28, Color("c9c5cf"))
 		k.lathe(MeshKit.at(x, 0, 0), [Vector2(1.36, -0.02), Vector2(1.36, 0.02), Vector2(1.18, 0.02), Vector2(1.18, -0.02)], 28, Color(col.lightened(0.15), 0.5))
+		k.lathe(MeshKit.at(x, -0.36, 0), [Vector2(1.7, 0), Vector2(1.78, 0.03), Vector2(1.76, 0.12), Vector2(1.7, 0.14)], 28, Color(1.0, 0.76, 0.2, 0.8))
 		var pod := MeshInstance3D.new()
 		pod.mesh = k.build(0.12)
 		pod.material_override = load("res://models/toon_material.tres")
@@ -58,7 +76,6 @@ func _stage() -> void:
 		h.position.x = x
 		add_child(h)
 		_heroes.append(h)
-	# Arka plan: cayir, agaclar, fener kulesi.
 	var g := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(120, 60)
@@ -75,12 +92,12 @@ func _stage() -> void:
 	leaf.set_shader_parameter("sway", 0.02)
 	for id: String in ["tree_round", "tree_pine", "tree_autumn", "bush", "grass", "flower_2"]:
 		var big := id.begins_with("tree")
-		var n := 16 if big else 26
+		var n := 14 if big else 26
 		var pool := InstPool.create(self, GameData.model_mesh(id), n)
 		pool.material_override = leaf
 		pool.begin()
 		for i in n:
-			var z := rng.randf_range(-17, -7) if big else rng.randf_range(-6, -1.8)
+			var z := rng.randf_range(-17, -7) if big else rng.randf_range(-6, -2.2)
 			pool.add(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4)), Vector3(rng.randf_range(-12, 26), -0.75, z)))
 		pool.end()
 	for i in 3:
@@ -88,263 +105,586 @@ func _stage() -> void:
 		t.position = Vector3(i * SPACING + [-2.6, 2.6, 2.6][i], -0.75, -8.5)
 		t.rotation.y = [0.5, 0.0, -0.4][i]
 		add_child(t)
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	var em := ShaderMaterial.new()
+	em.shader = load("res://shaders/glow.gdshader")
+	q.material = em
+	_embers = InstPool.create(self, q, 26, true)
 	_cam = Camera3D.new()
 	_cam.near = 0.5
 	_cam.far = 60.0
+	_cam.fov = 40.0
 	add_child(_cam)
 
 
-func _process(dt: float) -> void:
-	_cam_x = lerpf(_cam_x, _index * SPACING, 1.0 - exp(-9.0 * dt))
-	# Kahraman, panelin ustunde kalan alana her ekran oraninda tam sigar.
+## Kahramanin sigacagi dikey aralik (ekran orani).
+func _want_band() -> Vector2:
 	var vh := get_viewport().get_visible_rect().size.y
-	var band := clampf(_panel.position.y / vh, 0.25, 0.8)
-	var span := 3.7 / band
-	_cam.fov = 40.0
-	_cam.rotation = Vector3(-0.2, 0, 0)
-	_cam.position = Vector3(_cam_x, 1.4, 0) + _cam.basis.z * span / (2.0 * tan(deg_to_rad(20.0))) - _cam.basis.y * (0.5 - band * 0.5) * span
-	_spin = lerpf(_spin, 0.0, 1.0 - exp(-1.2 * dt)) if _drag < 0 else _spin
+	if tab == "home":
+		return Vector2(0.2, 0.69)
+	return Vector2(170.0 / vh, maxf(_sheet_top / vh, 0.3))
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	var e := 1.0 - exp(-9.0 * dt)
+	_cam_x = lerpf(_cam_x, _index * SPACING, e)
+	_band = _band.lerp(_want_band(), e)
+	var span := 3.45 / (_band.y - _band.x)
+	_cam.rotation = Vector3(-0.17, 0, 0)
+	_cam.position = Vector3(_cam_x, 1.3, 0) + _cam.basis.z * span / (2.0 * tan(deg_to_rad(20.0))) - _cam.basis.y * (0.5 - (_band.x + _band.y) * 0.5) * span
 	for i in _heroes.size():
 		_heroes[i].visible = absf(i * SPACING - _cam_x) < 5.5
 		_heroes[i].set_run(0.0, dt)
-		_heroes[i].rotation.y = -0.25 + (_spin if i == _index else 0.0)
+		_heroes[i].rotation.y = -0.25 + sin(_t * 0.6) * 0.18
+	var col := Color(GameData.heroes[_order[_index]]["color"])
+	_sky.set_shader_parameter("tint", Vector3(col.r, col.g, col.b))
+	_embers.begin()
+	for i in 26:
+		var f := fmod(_t * (0.1 + 0.05 * fmod(i * 0.37, 1.0)) + i * 0.619, 1.0)
+		var p := Vector3(_cam_x + sin(i * 2.4) * 3.2 + sin(_t + i) * 0.3, -0.5 + f * 5.5, cos(i * 1.7) * 1.8 - 0.6)
+		var n := _embers.add(Transform3D(Basis.from_scale(Vector3.ONE * 0.13 * sin(f * PI) + Vector3.ONE * 0.001), p))
+		_embers.multimesh.set_instance_color(n, Color(1.0, 0.72, 0.3) if i % 3 else col.lightened(0.3))
+	_embers.end()
 
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION):
-		if ev.pressed:
-			_drag = 1
-			_drag_from = ev.position
-			_swiped = false
-		else:
-			_drag = -1
-	elif _drag > 0 and (ev is InputEventScreenDrag or (ev is InputEventMouseMotion and ev.device != InputEvent.DEVICE_ID_EMULATION)):
+		_drag = ev.pressed
+		_drag_from = ev.position
+	elif _drag and (ev is InputEventScreenDrag or (ev is InputEventMouseMotion and ev.device != InputEvent.DEVICE_ID_EMULATION)):
 		var dx: float = ev.position.x - _drag_from.x
-		if not _swiped and absf(dx) > 170.0:
-			_swiped = true
-			_select(clampi(_index - int(signf(dx)), 0, _order.size() - 1))
+		if absf(dx) > 120.0:
+			_drag = false
+			select(_index - int(signf(dx)))
+
+
+# ------------------------------------------------------------- islemler
+func select(i: int) -> void:
+	i = clampi(i, 0, _order.size() - 1)
+	if i == _index:
+		return
+	_index = i
+	_heroes[i].special()
+	SaveData.hero = _order[i]
+	SaveData.store()
+	rebuild()
+
+
+func open(id: String) -> void:
+	tab = id
+	rebuild()
+	if _page:
+		_page.position.y += 90
+		_page.modulate.a = 0.0
+		var tw := _page.create_tween().set_parallel()
+		tw.tween_property(_page, "position:y", _page.position.y - 90, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_page, "modulate:a", 1.0, 0.12)
+
+
+func play() -> void:
+	SaveData.store()
+	get_tree().change_scene_to_file.call_deferred("res://scenes/battle.tscn")
 
 
 # ------------------------------------------------------------- arayuz
-func _ui() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_root)
-	var top := 30.0
-	if OS.has_feature("mobile"):
-		top += DisplayServer.get_display_safe_area().position.y * get_viewport().get_visible_rect().size.y / maxf(DisplayServer.window_get_size().y, 1)
-	var title := Hud.label("", 62)
-	title.name = "TITLE"
-	title.position = Vector2(36, top)
-	_root.add_child(title)
-	var eb := PanelContainer.new()
-	eb.add_theme_stylebox_override("panel", Hud.box(Color(0.09, 0.13, 0.12, 0.72), 44, 22))
+## Sekme, dil ya da deger degisince arayuz bastan kurulur; kucuk oldugu icin hizlidir.
+func rebuild() -> void:
+	for c in _root.get_children():
+		_root.remove_child(c)
+		c.queue_free()
+	_top_bar()
+	_page = null
+	match tab:
+		"home": _home()
+		"hero": _hero_page()
+		"items": _items_page()
+		"talents": _talents_page()
+		"settings": _settings_page()
+	_nav_bar()
+
+
+func _safe() -> Vector2:
+	if not OS.has_feature("mobile"):
+		return Vector2(24, 0)
+	var k := get_viewport().get_visible_rect().size.y / maxf(DisplayServer.window_get_size().y, 1)
+	var r := DisplayServer.get_display_safe_area()
+	return Vector2(24 + r.position.y * k, maxf(DisplayServer.window_get_size().y - r.end.y, 0) * k)
+
+
+func _top_bar() -> void:
+	var y := _safe().x
+	var a := SaveData.account()
+	var lv := AccountBar.new()
+	lv.level = a["level"]
+	lv.ratio = float(a["xp"]) / float(a["need"])
+	lv.position = Vector2(28, y)
+	lv.size = Vector2(400, 104)
+	lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(lv)
+	var eb := UiKit.card(Color("5a4a63"), 40, 9)
 	eb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	eb.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	eb.position = Vector2(-28, top)
+	eb.position = Vector2(-28, y + 6)
 	eb.offset_right = -28
+	(eb.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_top = 6
+	(eb.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_bottom = 8
 	_root.add_child(eb)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	eb.add_child(row)
 	var ic := Hud.EmberIcon.new()
-	ic.custom_minimum_size = Vector2(66, 66)
+	ic.custom_minimum_size = Vector2(64, 64)
 	row.add_child(ic)
-	_ember = Hud.label("0", 60)
-	row.add_child(_ember)
+	row.add_child(UiKit.text(str(SaveData.ember), 54, Color.WHITE, 12))
 
-	var lang := Hud.button("", Color(0.09, 0.13, 0.12, 0.72))
-	lang.name = "LANG"
-	lang.custom_minimum_size = Vector2(104, 84)
-	lang.add_theme_font_size_override("font_size", 40)
-	lang.position = Vector2(36, top + 104)
-	lang.pressed.connect(_toggle_lang)
-	_root.add_child(lang)
 
-	var panel := PanelContainer.new()
-	_panel_style = Hud.box(Color("fbf1dc"), 56, 44)
-	_panel_style.corner_radius_bottom_left = 0
-	_panel_style.corner_radius_bottom_right = 0
-	_panel_style.content_margin_top = 26
-	_panel_style.content_margin_bottom = 46
-	_panel_style.border_width_top = 14
-	panel.add_theme_stylebox_override("panel", _panel_style)
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_root.add_child(panel)
-	_panel = panel
+func _nav_bar() -> void:
+	var bottom := _safe().y
+	var bar := Panel.new()
+	var s := UiKit.style(Color("4a3a55"), 0, 0)
+	s.set_border_width_all(0)
+	s.border_width_top = 6
+	bar.add_theme_stylebox_override("panel", s)
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -NAV_H - bottom
+	_root.add_child(bar)
+	_nav = bar
+	var w := _root.size.x if _root.size.x > 0 else 1080.0
+	var unit := w / 5.6
+	var x := 0.0
+	for i in TABS.size():
+		var id: String = TABS[i][0]
+		var on := id == tab
+		var bw := unit * (1.6 if on else 1.0)
+		var bt := UiKit.button("", UiKit.YELLOW if on else Color("6b5878"), 34)
+		bt.position = Vector2(x + 6, -34 if on else 14)
+		bt.size = Vector2(bw - 12, NAV_H + 12 if on else NAV_H - 36)
+		bar.add_child(bt)
+		x += bw
+		var ic := Icon.make(TABS[i][1], 86 if on else 72, Color.WHITE)
+		ic.position = Vector2((bw - 12) / 2 - (43 if on else 36), 22 if on else 26)
+		ic.size = ic.custom_minimum_size
+		bt.add_child(ic)
+		if on:
+			var l := UiKit.text(tr(TABS[i][2]), 38, Color.WHITE, 12)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.position = Vector2(0, 112)
+			l.size = Vector2(bw - 12, 50)
+			bt.add_child(l)
+		elif _has_news(id):
+			var dot := NewsDot.new()
+			dot.position = Vector2(bw - 34, 18)
+			bt.add_child(dot)
+		bt.pressed.connect(open.bind(id), CONNECT_DEFERRED)
+
+
+## Sekmede yapilabilecek bir sey varsa kirmizi nokta.
+func _has_news(id: String) -> bool:
+	match id:
+		"talents": return SaveData.points() > 0
+		"items":
+			for k: String in SaveData.items:
+				if SaveData.can_merge(k):
+					return true
+		"hero":
+			for k: String in GameData.heroes["upgrades"]["order"]:
+				var c := SaveData.cost(_order[_index], k)
+				if c >= 0 and c <= SaveData.ember:
+					return true
+	return false
+
+
+func _home() -> void:
+	var id: String = _order[_index]
+	var col := Color(GameData.heroes[id]["color"])
+	var logo := Logo.new()
+	logo.text = tr("TITLE")
+	logo.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	logo.offset_top = _safe().x + 118
+	logo.offset_bottom = logo.offset_top + 190
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(logo)
+	for s: int in [-1, 1]:
+		if _index + s < 0 or _index + s >= _order.size():
+			continue
+		var ar := UiKit.button("", Color("6b5878"), 40, Vector2(104, 130))
+		ar.set_anchors_preset(Control.PRESET_CENTER_LEFT if s < 0 else Control.PRESET_CENTER_RIGHT)
+		ar.offset_left = 26 if s < 0 else -130
+		ar.offset_top = -70
+		var ic := Icon.make("left" if s < 0 else "right", 60)
+		ic.position = Vector2(22, 30)
+		ic.size = Vector2(60, 60)
+		ar.add_child(ic)
+		ar.pressed.connect(func() -> void: select(_index + s), CONNECT_DEFERRED)
+		_root.add_child(ar)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	v.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	v.offset_left = 60
+	v.offset_right = -60
+	v.offset_bottom = -NAV_H - 64 - _safe().y
+	v.offset_top = v.offset_bottom - 10
+	v.add_theme_constant_override("separation", 20)
+	v.alignment = BoxContainer.ALIGNMENT_END
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(v)
+	_page = v
+	var plate := UiKit.card(col, 30, 10)
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ps := plate.get_theme_stylebox("panel") as StyleBoxFlat
+	ps.content_margin_top = 2
+	ps.content_margin_bottom = 8
+	ps.content_margin_left = 40
+	ps.content_margin_right = 40
+	plate.add_child(UiKit.text("%s   %s %d" % [tr(id + "_NAME"), tr("LEVEL"), SaveData.hero_level(id)], 46, Color.WHITE, 12))
+	v.add_child(plate)
+	var st := UiKit.card(UiKit.PAPER, 36, 12)
+	st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(st)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	st.add_child(row)
+	row.add_child(UiKit.badge("wall", 112, Color("5fae4e")))
+	var tx := VBoxContainer.new()
+	tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(tx)
+	tx.add_child(UiKit.text("%s 1" % tr("STAGE"), 50))
+	tx.add_child(UiKit.text(tr("green_valley"), 38, Color("8a6a4f")))
+	var n := int(SaveData.stars.get("level_01", 0))
+	for i in 3:
+		row.add_child(Icon.make("star", 74, Color("ffb21f") if i < n else Color("d3c19c")))
+	var go := UiKit.button(tr("BATTLE"), UiKit.YELLOW, 88, Vector2(0, 186))
+	go.pressed.connect(play)
+	v.add_child(go)
+	var tw := go.create_tween().set_loops()
+	tw.tween_interval(1.6)
+	tw.tween_callback(func() -> void: go.pivot_offset = go.size / 2)
+	tw.tween_property(go, "scale", Vector2.ONE * 1.035, 0.16)
+	tw.tween_property(go, "scale", Vector2.ONE, 0.22)
+
+
+## Alttan acilan sayfa. h: sayfa yuksekligi.
+func _sheet(h: float) -> VBoxContainer:
+	var vh := get_viewport().get_visible_rect().size.y
+	h = minf(h, vh - NAV_H - 420)
+	var p := UiKit.card(UiKit.PAPER, 48, 6)
+	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	p.offset_left = 14
+	p.offset_right = -14
+	p.offset_bottom = -NAV_H - 44 - _safe().y
+	p.offset_top = p.offset_bottom - h
+	(p.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(28)
+	_root.add_child(p)
+	_page = p
+	_sheet_top = vh + p.offset_top
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
+	p.add_child(v)
+	return v
 
+
+func _hero_page() -> void:
+	var id: String = _order[_index]
+	var v := _sheet(960)
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 16)
+	tabs.add_theme_constant_override("separation", 14)
 	v.add_child(tabs)
 	for i in _order.size():
-		var t := Hud.button("", Color(GameData.heroes[_order[i]]["color"]))
-		t.custom_minimum_size = Vector2(0, 104)
+		var t := UiKit.button(tr(_order[i] + "_NAME"), Color(GameData.heroes[_order[i]]["color"]) if i == _index else Color("b9ab95"), 42, Vector2(0, 100))
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t.add_theme_font_size_override("font_size", 46)
-		t.pressed.connect(_select.bind(i))
+		t.pressed.connect(select.bind(i), CONNECT_DEFERRED)
 		tabs.add_child(t)
-		_tabs.append(t)
-
+	var lv := SaveData.hero_level(id)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	_name = _ink("", 60)
-	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_name)
-	_level = _ink("", 46, Color("a8692c"))
-	head.add_child(_level)
-	_desc = _ink("", 36, Color("6b5346"))
-	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_desc.custom_minimum_size.y = 122
-	v.add_child(_desc)
-	_special = _ink("", 36, Color("3a5fa8"))
-	_special.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_special.custom_minimum_size.y = 122
-	v.add_child(_special)
-
+	head.add_child(UiKit.wrap(UiKit.text("%s %d" % [tr("LEVEL"), lv], 46)))
+	var ds := UiKit.wrap(UiKit.text(tr(id + "_DESC"), 34, Color("6b5346")))
+	ds.custom_minimum_size.y = 100
+	v.add_child(ds)
+	var sp := HBoxContainer.new()
+	sp.add_theme_constant_override("separation", 18)
+	sp.add_child(UiKit.badge({"warrior": "sword", "mage": "star", "ranger": "bow"}[id], 84, Color(GameData.heroes[id]["color"])))
+	var sl := UiKit.wrap(UiKit.text(tr(id + "_SP"), 34, Color("3a4f98")))
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sp.add_child(sl)
+	sp.custom_minimum_size.y = 96
+	v.add_child(sp)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	v.add_child(grid)
-	for k: String in GameData.heroes["upgrades"]["order"]:
-		var bt := Hud.button("", Color("ead9b5"))
-		bt.custom_minimum_size = Vector2(0, 134)
-		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bt.pressed.connect(_buy.bind(k))
-		grid.add_child(bt)
-		var u := UpgradeFace.new()
-		u.set_anchors_preset(Control.PRESET_FULL_RECT)
-		u.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bt.add_child(u)
-		_rows[k] = u
-	for i in 3:
-		var l := _ink("", 32, Color("6b5346"))
-		v.add_child(l)
-		_mastery.append(l)
-	var play := Hud.button("", Color("4fae5a"))
-	play.name = "PLAY"
-	play.custom_minimum_size = Vector2(0, 142)
-	play.add_theme_font_size_override("font_size", 62)
-	play.pressed.connect(_play)
-	v.add_child(play)
-	_play_button = play
-
-
-var _play_button: Button
-
-
-func _ink(t: String, size: int, col := Color("4a3228")) -> Label:
-	var l := Hud.label(t, size, col)
-	l.add_theme_constant_override("outline_size", 0)
-	return l
-
-
-func _select(i: int, instant := false) -> void:
-	_index = i
-	_spin = 0.0 if instant else 0.9
-	if instant:
-		_cam_x = i * SPACING
-	else:
-		_heroes[i].special()
-	SaveData.hero = _order[i]
-	if not instant:
-		SaveData.store()
-	_refresh()
-
-
-func _buy(k: String) -> void:
-	if SaveData.buy(_order[_index], k):
-		_heroes[_index].attack()
-		(_rows[k] as UpgradeFace).pulse = 1.0
-		_refresh()
-	else:
-		(_rows[k] as UpgradeFace).deny = 1.0
-
-
-func _toggle_lang() -> void:
-	SaveData.locale = "en" if TranslationServer.get_locale().begins_with("tr") else "tr"
-	TranslationServer.set_locale(SaveData.locale)
-	SaveData.store()
-	_refresh()
-
-
-func _play() -> void:
-	SaveData.store()
-	get_tree().change_scene_to_file.call_deferred("res://scenes/battle.tscn")
-
-
-func _refresh() -> void:
-	var id: String = _order[_index]
-	(_root.get_node("TITLE") as Label).text = tr("TITLE")
-	(_root.get_node("LANG") as Button).text = "TR" if TranslationServer.get_locale().begins_with("tr") else "EN"
-	_play_button.text = tr("PLAY")
-	_ember.text = str(SaveData.ember)
-	_panel_style.border_color = Color(GameData.heroes[id]["color"])
-	for i in _tabs.size():
-		_tabs[i].text = tr(_order[i] + "_NAME")
-		_tabs[i].modulate = Color.WHITE if i == _index else Color(1, 1, 1, 0.45)
-	_name.text = tr(id + "_NAME")
-	var lv := SaveData.hero_level(id)
-	_level.text = "%s %d" % [tr("LEVEL"), lv]
-	_desc.text = tr(id + "_DESC")
-	_special.text = tr(id + "_SP")
 	var s := SaveData.stats(id)
-	for k: String in _rows:
-		var f: UpgradeFace = _rows[k]
-		f.title = tr("UP_" + k)
-		f.value = "%.1f" % float(s[k]) if k in ["speed", "pickup_radius"] else str(roundi(float(s[k])))
-		f.level = SaveData.level_of(id, k)
-		f.cost = SaveData.cost(id, k)
-		f.can = f.cost >= 0 and SaveData.ember >= f.cost
-		f.max_text = tr("MAX")
-		f.queue_redraw()
-	var ms: Array = GameData.heroes[id]["mastery"]
-	for i in _mastery.size():
-		var need := int(ms[i]["level"])
-		var open := lv >= need
-		_mastery[i].text = "%s %d: %s" % [tr("LEVEL"), need, tr("%s_M%d" % [id, need])]
-		_mastery[i].add_theme_color_override("font_color", Color("2f8a45") if open else Color("a39382"))
+	for k: String in GameData.heroes["upgrades"]["order"]:
+		var cost := SaveData.cost(id, k)
+		var can := cost >= 0 and SaveData.ember >= cost
+		var bt := UiKit.button("", UiKit.SAND, 40, Vector2(0, 178))
+		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(bt)
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 20
+		row.offset_right = -20
+		row.offset_bottom = -8
+		row.add_theme_constant_override("separation", 16)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bt.add_child(row)
+		row.add_child(UiKit.badge({"hp": "heart", "damage": "sword", "speed": "boot", "pickup_radius": "magnet"}[k], 92,
+			{"hp": Color("e8573f"), "damage": Color("f08a2c"), "speed": Color("3f9fe0"), "pickup_radius": Color("9a5cf0")}[k]))
+		var tx := VBoxContainer.new()
+		tx.alignment = BoxContainer.ALIGNMENT_CENTER
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tx.add_theme_constant_override("separation", 2)
+		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tx)
+		tx.add_child(UiKit.text("%s %s" % [tr("UP_" + k), "%.1f" % float(s[k]) if k in ["speed", "pickup_radius"] else str(roundi(float(s[k])))], 36))
+		tx.add_child(UiKit.Pips.new(int(GameData.heroes["upgrades"]["max"]), SaveData.level_of(id, k)))
+		var cr := HBoxContainer.new()
+		cr.alignment = BoxContainer.ALIGNMENT_CENTER
+		cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tx.add_child(cr)
+		if cost >= 0:
+			var ic := Hud.EmberIcon.new()
+			ic.custom_minimum_size = Vector2(44, 44)
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cr.add_child(ic)
+		cr.add_child(UiKit.text(tr("MAX") if cost < 0 else str(cost), 40, Color("2f8a45") if can else Color("a8988a")))
+		bt.pressed.connect(func() -> void:
+			if SaveData.buy(id, k):
+				_heroes[_index].attack()
+				rebuild(), CONNECT_DEFERRED)
+	var next := tr("ALL_MASTERY")
+	for m: Dictionary in GameData.heroes[id]["mastery"]:
+		if lv < int(m["level"]):
+			next = "%s (%s %d): %s" % [tr("NEXT"), tr("LEVEL"), int(m["level"]), tr("%s_M%d" % [id, int(m["level"])])]
+			break
+	var nl := UiKit.wrap(UiKit.text(next, 32, Color("2f8a45")), true)
+	nl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	v.add_child(nl)
 
 
-## Gelistirme dugmesinin yuzu: ad, deger, seviye cubugu, fiyat.
-class UpgradeFace:
+func _item_color(key: String) -> Color:
+	return Color(GameData.items["colors"][SaveData.rarity(key)])
+
+
+func _items_page() -> void:
+	var v := _sheet(960)
+	var slots := HBoxContainer.new()
+	slots.add_theme_constant_override("separation", 14)
+	v.add_child(slots)
+	if not SaveData.items.has(_picked):
+		_picked = ""
+		for s: String in SaveData.equip:
+			_picked = SaveData.equip[s]
+			break
+		if _picked == "" and not SaveData.items.is_empty():
+			_picked = SaveData.items.keys()[0]
+	for s: String in GameData.items["slots"]:
+		var key: String = SaveData.equip.get(s, "")
+		var bt := UiKit.button("", _item_color(key).lightened(0.35) if key else UiKit.SAND, 34, Vector2(0, 208))
+		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slots.add_child(bt)
+		var c := VBoxContainer.new()
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		c.offset_bottom = -10
+		c.alignment = BoxContainer.ALIGNMENT_CENTER
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bt.add_child(c)
+		c.add_child(UiKit.badge(SaveData.item_cfg(key)["icon"] if key else "lock", 112, _item_color(key) if key else Color("b9ab95")))
+		var l := UiKit.text(tr(s), 34)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.add_child(l)
+		if key:
+			bt.pressed.connect(func() -> void:
+				_picked = key
+				rebuild(), CONNECT_DEFERRED)
+	if _picked == "":
+		var em := UiKit.wrap(UiKit.text(tr("NO_ITEMS"), 40, Color("8a6a4f")), true)
+		em.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		em.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		v.add_child(em)
+		return
+	var info := UiKit.card(UiKit.SAND, 30, 6)
+	info.custom_minimum_size.y = 262
+	v.add_child(info)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 6)
+	info.add_child(iv)
+	iv.add_child(UiKit.text("%s (%s)" % [tr("I_" + _picked.get_slice(":", 0)), tr("R%d" % SaveData.rarity(_picked))], 42, _item_color(_picked).darkened(0.25)))
+	var dl := UiKit.wrap(UiKit.text(UiKit.describe(SaveData.item_cfg(_picked), SaveData.item_scale(_picked)), 34, Color("6b5346")))
+	dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	iv.add_child(dl)
+	var br := HBoxContainer.new()
+	br.add_theme_constant_override("separation", 14)
+	iv.add_child(br)
+	var worn: bool = SaveData.equip.get(SaveData.slot_of(_picked), "") == _picked
+	var wb := UiKit.button(tr("EQUIPPED") if worn else tr("EQUIP"), Color("a99c88") if worn else UiKit.GREEN, 38, Vector2(0, 92))
+	wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wb.pressed.connect(func() -> void:
+		SaveData.wear(_picked)
+		rebuild(), CONNECT_DEFERRED)
+	br.add_child(wb)
+	var ok := SaveData.can_merge(_picked)
+	var mb := UiKit.button("%s %d/%d" % [tr("MERGE"), mini(SaveData.merge_pool(_picked), 3), int(GameData.items["merge_count"])], UiKit.PURPLE if ok else Color("a99c88"), 38, Vector2(0, 92))
+	mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mb.pressed.connect(func() -> void:
+		var out := SaveData.merge(_picked)
+		if out:
+			_picked = out
+			_heroes[_index].special()
+			rebuild(), CONNECT_DEFERRED)
+	br.add_child(mb)
+	v.add_child(UiKit.wrap(UiKit.text(tr("MERGE_HINT"), 28, Color("8a6a4f")), true))
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	sc.add_child(grid)
+	var keys: Array = SaveData.items.keys()
+	keys.sort_custom(func(a: String, c: String) -> bool: return SaveData.rarity(a) > SaveData.rarity(c) if SaveData.rarity(a) != SaveData.rarity(c) else a < c)
+	for k: String in keys:
+		var bt := UiKit.button("", _item_color(k), 34, Vector2(150, 150))
+		bt.mouse_filter = Control.MOUSE_FILTER_PASS
+		if k == _picked:
+			for st: String in ["normal", "hover"]:
+				(bt.get_theme_stylebox(st) as StyleBoxFlat).border_color = Color("ffd23e")
+		var ic := Icon.make(SaveData.item_cfg(k)["icon"], 90)
+		ic.position = Vector2(30, 24)
+		ic.size = Vector2(90, 90)
+		bt.add_child(ic)
+		if int(SaveData.items[k]) > 1:
+			var n := UiKit.text("x%d" % SaveData.items[k], 34, Color.WHITE, 12)
+			n.position = Vector2(88, 94)
+			bt.add_child(n)
+		bt.pressed.connect(func() -> void:
+			_picked = k
+			rebuild(), CONNECT_DEFERRED)
+		grid.add_child(bt)
+
+
+func _talents_page() -> void:
+	var v := _sheet(1240)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	head.add_child(UiKit.wrap(UiKit.text("%s: %d" % [tr("POINTS"), SaveData.points()], 46, UiKit.PURPLE)))
+	if not SaveData.talents.is_empty():
+		var rb := UiKit.button(tr("RESET"), Color("a99c88"), 32, Vector2(330, 84))
+		rb.pressed.connect(func() -> void:
+			SaveData.reset_talents()
+			rebuild(), CONNECT_DEFERRED)
+		head.add_child(rb)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 14)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(cols)
+	var brs: Array = GameData.talents["branches"]
+	for b in brs.size():
+		var col := Color(brs[b]["color"])
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override("separation", 10)
+		cols.add_child(c)
+		c.add_child(UiKit.wrap(UiKit.text(tr("B_" + brs[b]["id"]), 42, col.darkened(0.15)), true))
+		for t in (brs[b]["nodes"] as Array).size():
+			var n: Dictionary = brs[b]["nodes"][t]
+			var have := int(SaveData.talents.get(n["id"], 0))
+			var open_ := SaveData.is_open(b, t)
+			var can := SaveData.can_learn(b, t)
+			var bt := UiKit.button("", col.lightened(0.55) if can else (UiKit.SAND if open_ else Color("cfc3ae")), 30)
+			bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bt.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			c.add_child(bt)
+			var iv := VBoxContainer.new()
+			iv.set_anchors_preset(Control.PRESET_FULL_RECT)
+			iv.offset_left = 10
+			iv.offset_right = -10
+			iv.offset_bottom = -12
+			iv.alignment = BoxContainer.ALIGNMENT_CENTER
+			iv.add_theme_constant_override("separation", 2)
+			iv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bt.add_child(iv)
+			iv.add_child(UiKit.badge(n["icon"] if open_ else "lock", 84, col if open_ else Color("9a8f80")))
+			iv.add_child(UiKit.wrap(UiKit.text(tr(n["id"]), 31), true))
+			var de := UiKit.wrap(UiKit.text(UiKit.describe(n, 1.0), 24, Color("7a5f55")), true)
+			de.add_theme_constant_override("line_spacing", -6)
+			iv.add_child(de)
+			iv.add_child(UiKit.Pips.new(int(n["max"]), have, col))
+			bt.pressed.connect(func() -> void:
+				if SaveData.learn(b, t):
+					_heroes[_index].attack()
+					rebuild(), CONNECT_DEFERRED)
+
+
+func _settings_page() -> void:
+	var v := _sheet(520)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 26)
+	var items := [
+		["LANGUAGE", Color("4b86cf"), func() -> void:
+			SaveData.locale = "en" if TranslationServer.get_locale().begins_with("tr") else "tr"
+			TranslationServer.set_locale(SaveData.locale)],
+		["DETAIL_OFF" if SaveData.fast else "DETAIL_ON", UiKit.GREEN, func() -> void:
+			SaveData.fast = not SaveData.fast
+			Quality.reset()],
+		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps],
+	]
+	for it: Array in items:
+		var bt := UiKit.button(tr(it[0]), it[1], 48, Vector2(0, 124))
+		bt.pressed.connect(func() -> void:
+			(it[2] as Callable).call()
+			SaveData.store()
+			rebuild(), CONNECT_DEFERRED)
+		v.add_child(bt)
+
+
+# ------------------------------------------------------------- kucuk cizimler
+class NewsDot:
 	extends Control
-	var title := ""
-	var value := ""
-	var level := 0
-	var cost := 0
-	var can := false
-	var max_text := ""
-	var pulse := 0.0
-	var deny := 0.0
+	func _draw() -> void:
+		HudDraw.disc(self, Vector2.ZERO, 20, UiKit.INK)
+		HudDraw.disc(self, Vector2.ZERO, 15, Color("ff4a3a"))
 
-	func _process(dt: float) -> void:
-		if pulse > 0.0 or deny > 0.0:
-			pulse = maxf(pulse - dt * 3.0, 0.0)
-			deny = maxf(deny - dt * 3.0, 0.0)
-			queue_redraw()
+
+class AccountBar:
+	extends Control
+	var level := 1
+	var ratio := 0.0
+
+	func _draw() -> void:
+		draw_style_box(Hud.box(UiKit.INK, 22), Rect2(56, 28, 300, 48))
+		draw_style_box(Hud.box(Color("5a4a63"), 16), Rect2(62, 34, 288, 36))
+		if ratio > 0.02:
+			draw_style_box(Hud.box(Color("7fd84f"), 16), Rect2(62, 34, 40 + 248 * ratio, 36))
+		Icon.paint(self, "shield", Vector2(52, 54), 62, UiKit.INK)
+		Icon.paint(self, "shield", Vector2(52, 53), 52, UiKit.PURPLE)
+		var f := Hud.bold_font()
+		var t := str(level)
+		var o := Vector2(52 - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x / 2, 67)
+		draw_string_outline(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48, 12, UiKit.INK)
+		draw_string(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color.WHITE)
+
+
+## Oyun adi: kalin kenar, golge ve altin dolgu; ustunde fener alevi.
+class Logo:
+	extends Control
+	var text := ""
 
 	func _draw() -> void:
 		var f := Hud.bold_font()
-		var ink := Color("4a3228")
-		var x := 26.0 + sin(deny * 30.0) * deny * 10.0
-		if pulse > 0.0:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.9, 0.4, pulse * 0.6))
-		draw_string(f, Vector2(x, 50), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, ink)
-		draw_string(f, Vector2(x, 92), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color("a8692c"))
-		var n := int(GameData.heroes["upgrades"]["max"])
-		var w := (size.x - 52.0) / n
-		for i in n:
-			draw_rect(Rect2(x + i * w, 104, w - 5, 11), Color("ffab2e") if i < level else Color("cdb98f"))
-		var c := Vector2(size.x - 175, 22)
-		draw_style_box(Hud.box(Color("4fae5a") if can else Color("a9a294"), 24, 10), Rect2(c, Vector2(150, 64)))
-		var t := max_text if cost < 0 else str(cost)
-		var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 38 if cost >= 0 else 26).x
-		draw_string(f, c + Vector2(75 - tw / 2, 46), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 38 if cost >= 0 else 26, Color.WHITE)
+		const Z := 148
+		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z).x
+		var o := Vector2((size.x - w) / 2, 140)
+		draw_string_outline(f, o + Vector2(0, 12), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, 46, Color("2a1a30"))
+		draw_string_outline(f, o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, 46, UiKit.INK)
+		draw_string_outline(f, o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, 20, Color("c9541c"))
+		draw_string(f, o + Vector2(0, 5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, Color("ff9b2e"))
+		draw_string(f, o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Z, Color("ffe27a"))

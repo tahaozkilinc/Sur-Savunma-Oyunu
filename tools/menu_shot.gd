@@ -1,5 +1,5 @@
 extends SceneTree
-## Secim ekranini her sinif icin kaydeder: -s tools/menu_shot.gd -- --bot --out=/klasor
+## Menu sekmelerini kaydeder: -s tools/menu_shot.gd -- --bot --out=/klasor
 
 func _initialize() -> void:
 	_run()
@@ -13,14 +13,24 @@ func _run() -> void:
 	await process_frame
 	var save := root.get_node("SaveData")
 	save.ember = 134
+	save.account_xp = 700
+	save.stars = {"level_01": 2}
 	save.upgrades = {"mage": {"hp": 3, "damage": 4}}
+	save.items = {"emberblade:1": 1, "emberblade:0": 2, "stormcore:0": 1, "stoneplate:2": 1, "goldring:0": 1, "fangring:3": 1, "echoring:4": 1}
+	save.equip = {"weapon": "emberblade:1", "armor": "stoneplate:2", "ring": "fangring:3"}
+	save.talents = {"t_damage": 2, "t_wall": 1}
+	save.hero = "mage"
 	TranslationServer.set_locale("tr")
 	change_scene_to_file("res://scenes/menu.tscn")
 	for i in 3:
 		await process_frame
-	for k in 3:
-		current_scene._select(k, true)
-		for i in 12:
+	for t: String in ["home", "hero", "items", "talents"]:
+		current_scene.open(t)
+		RenderingServer.render_loop_enabled = false   # --fixed-fps ile calisir
+		for i in 40:
 			await process_frame
-		root.get_texture().get_image().save_png("%s/menu_%d.png" % [out, k])
+		RenderingServer.render_loop_enabled = true
+		for i in 4:
+			await process_frame
+		root.get_texture().get_image().save_png("%s/menu_%s.png" % [out, t])
 	quit()

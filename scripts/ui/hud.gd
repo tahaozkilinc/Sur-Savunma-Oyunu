@@ -10,7 +10,6 @@ var _draw: HudDraw
 var _gold: Label
 var _gold_box: PanelContainer
 var _wave: Label
-var badge_y := 200.0
 var _bump := 0.0
 var _hurt := 0.0
 var _touch := -1
@@ -19,6 +18,10 @@ var _knob := Vector2.ZERO
 var _fps: Label
 var _pause: Control
 var _shown := -1
+var _wave_shown := -1
+var special: SpecialButton
+var _xp: XpBar
+var _picking := false
 
 
 func _ready() -> void:
@@ -56,14 +59,18 @@ func _ready() -> void:
 	_wave.position.y = top + 8
 	_wave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_root.add_child(_wave)
-	var p := button("II", Color(0.09, 0.13, 0.12, 0.72))
-	p.custom_minimum_size = Vector2(104, 96)
+	var p := UiKit.button("II", Color("5a4a63"), 46, Vector2(104, 100))
 	p.position = Vector2(28, top)
 	p.pressed.connect(func() -> void: _set_pause(true))
 	_root.add_child(p)
-	badge_y = top + 172
+	_xp = XpBar.new()
+	_xp.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_xp.position = Vector2(-190, top + 70)
+	_root.add_child(_xp)
+	special = SpecialButton.new()
+	_root.add_child(special)
 	_fps = label("", 34)
-	_fps.position = Vector2(150, top + 104)
+	_fps.position = Vector2(32, top + 128)
 	_root.add_child(_fps)
 
 
@@ -109,42 +116,11 @@ static func label(t: String, size: int, col := Color.WHITE) -> Label:
 
 
 static func button(t: String, col: Color) -> Button:
-	var bt := Button.new()
-	bt.text = t
-	bt.focus_mode = Control.FOCUS_NONE
-	bt.custom_minimum_size = Vector2(620, 130)
-	bt.add_theme_font_override("font", bold_font())
-	bt.add_theme_font_size_override("font_size", 52)
-	for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		bt.add_theme_color_override(c, Color.WHITE)
-	for st: String in ["normal", "hover", "pressed"]:
-		var s := box(col.darkened(0.15) if st == "pressed" else col, 40)
-		if col.a > 0.9:
-			s.border_width_bottom = 10
-			s.border_color = col.darkened(0.3)
-		bt.add_theme_stylebox_override(st, s)
-	return bt
+	return UiKit.button(t, col, 52, Vector2(620, 126))
 
 
 func prewarm() -> void:
-	# Kenar karartmasi: tek kucuk doku, sahneye derinlik verir.
-	var gr := Gradient.new()
-	gr.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
-	gr.colors = PackedColorArray([Color(0.05, 0.1, 0.2, 0), Color(0.05, 0.1, 0.2, 0), Color(0.05, 0.1, 0.2, 0.34)])
-	var tx := GradientTexture2D.new()
-	tx.gradient = gr
-	tx.fill = GradientTexture2D.FILL_RADIAL
-	tx.fill_from = Vector2(0.5, 0.5)
-	tx.fill_to = Vector2(1.0, 1.0)
-	tx.width = 64
-	tx.height = 64
-	var v := TextureRect.new()
-	v.texture = tx
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.stretch_mode = TextureRect.STRETCH_SCALE
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(v)
-	_root.move_child(v, 0)
+	_draw.queue_redraw()
 
 
 func gold_bump() -> void:
@@ -166,29 +142,46 @@ func tick(dt: float) -> void:
 		_shown = b.gold
 		_gold.text = str(b.gold)
 	_bump = maxf(_bump - dt * 5.0, 0.0)
-	_gold_box.pivot_offset = _gold_box.size * Vector2(1, 0.5)
-	_gold_box.scale = Vector2.ONE * (1.0 + _bump * 0.1)
+	if _gold_box.scale.x != 1.0 + _bump * 0.1:
+		_gold_box.pivot_offset = _gold_box.size * Vector2(1, 0.5)
+		_gold_box.scale = Vector2.ONE * (1.0 + _bump * 0.1)
+	special.position = _root.size - Vector2(158, 230)
+	special.tick(b.hero, dt)
+	_xp.tick(b)
 	_hurt = maxf(_hurt - dt * 2.5, 0.0)
-	_wave.text = "%s %d/%d" % [tr("WAVE"), b.wave, b.wave_count()] if b.wave > 0 else ""
-	_fps.text = "%d FPS  %d%%" % [Engine.get_frames_per_second(), int(Quality.STEPS[Quality.step] * 100)] if GameData.show_fps else ""
+	if b.wave != _wave_shown:
+		_wave_shown = b.wave
+		_wave.text = "%s %d/%d" % [tr("WAVE"), b.wave, b.wave_count()] if b.wave > 0 else ""
+	if GameData.show_fps:
+		# "is": oyunun islemci suresi. FPS dusuk, is kucukse sorun ekran kartidir.
+		_fps.text = "%d FPS  is %.1f ms  %d%%  %d cizim" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			int(Quality.STEPS[Quality.step] * 100), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
+	elif _fps.text != "":
+		_fps.text = ""
 	_draw.queue_redraw()
 
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if get_tree().paused or b.bot:
+	if get_tree().paused or b.bot or b.over:
 		return
 	if ev is InputEventScreenTouch:
 		var t := ev as InputEventScreenTouch
-		if t.pressed and _touch < 0:
+		if t.pressed and special.hit(t.position):
+			special.fire(b.hero)
+		elif t.pressed and _touch < 0:
 			_press(t.index, t.position)
 		elif not t.pressed and t.index == _touch:
 			_release()
 	elif ev is InputEventScreenDrag and (ev as InputEventScreenDrag).index == _touch:
 		_drag((ev as InputEventScreenDrag).position)
+	elif ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).keycode == KEY_SPACE:
+		special.fire(b.hero)
 	elif ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION:
 		var m := ev as InputEventMouseButton
 		if m.button_index == MOUSE_BUTTON_LEFT:
-			if m.pressed:
+			if m.pressed and special.hit(m.position):
+				special.fire(b.hero)
+			elif m.pressed:
 				_press(100, m.position)
 			elif _touch == 100:
 				_release()
@@ -205,12 +198,13 @@ func _press(i: int, p: Vector2) -> void:
 func _drag(p: Vector2) -> void:
 	_knob = p
 	var v := p - _origin
-	const R := 110.0
+	const R := 92.0
 	# Parmak halkanin disina cikinca halka parmagi izler, yon degistirmek kolay kalir.
 	if v.length() > R:
 		_origin = p - v.normalized() * R
 		v = p - _origin
-	b.hero.move = v / R if v.length() > 14.0 else Vector2.ZERO
+	# Kisa bir kaydirma tam hiza yeter; olu bolge kucuk.
+	b.hero.move = v.normalized() * clampf((v.length() - 6.0) / 42.0, 0.35, 1.0) if v.length() > 10.0 else Vector2.ZERO
 
 
 func _release() -> void:
@@ -232,11 +226,8 @@ func _panel() -> VBoxContainer:
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(c)
 	var pc := PanelContainer.new()
-	var s := box(Color("fbf1dc"), 60, 60)
-	s.content_margin_top = 50
-	s.content_margin_bottom = 60
-	s.border_width_bottom = 16
-	s.border_color = Color("d9b98a")
+	var s := UiKit.style(UiKit.PAPER, 56, 18)
+	s.set_content_margin_all(52)
 	pc.add_theme_stylebox_override("panel", s)
 	c.add_child(pc)
 	var v := VBoxContainer.new()
@@ -258,7 +249,7 @@ func _title(v: VBoxContainer, t: String, size := 66) -> void:
 
 
 func _set_pause(on: bool) -> void:
-	if on and (b.over or _pause):
+	if on and (b.over or _pause or _picking):
 		return
 	get_tree().paused = on
 	if _pause:
@@ -278,6 +269,11 @@ func _set_pause(on: bool) -> void:
 			TranslationServer.set_locale("en" if TranslationServer.get_locale().begins_with("tr") else "tr")
 			SaveData.locale = TranslationServer.get_locale().left(2)
 			SaveData.store()
+			_reopen()],
+		["DETAIL_OFF" if SaveData.fast else "DETAIL_ON", Color("8a8f98"), func() -> void:
+			SaveData.fast = not SaveData.fast
+			SaveData.store()
+			Quality.reset()
 			_reopen()],
 		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void:
 			GameData.show_fps = not GameData.show_fps
@@ -304,32 +300,133 @@ func _restart() -> void:
 	get_tree().reload_current_scene.call_deferred()
 
 
-func show_result(won: bool, stars: int, ember: int) -> void:
+func show_result(won: bool, stars: int, gain: Dictionary) -> void:
 	_release()
+	special.visible = false
 	await get_tree().create_timer(1.6).timeout
 	var v := _panel()
 	var row := StarRow.new()
 	row.stars = stars
-	row.custom_minimum_size = Vector2(700, 210)
+	row.custom_minimum_size = Vector2(760, 210)
 	if won:
 		v.add_child(row)
 	_title(v, tr("WIN" if won else "LOSE"))
-	_title(v, "%s %d:%02d\n%s %d\n%s %d%%" % [tr("STAT_TIME"), int(b.time) / 60, int(b.time) % 60,
-		tr("STAT_KILLS"), b.kills, tr("STAT_WALL"), roundi(b.wall.hp / b.wall.max_hp * 100)], 46)
-	var er := HBoxContainer.new()
-	er.alignment = BoxContainer.ALIGNMENT_CENTER
-	er.add_theme_constant_override("separation", 14)
+	_title(v, "%d:%02d   |   %s %d   |   %s %d%%" % [int(b.time) / 60, int(b.time) % 60,
+		tr("STAT_KILLS"), b.kills, tr("STAT_WALL"), roundi(b.wall.hp / b.wall.max_hp * 100)], 38)
+	var rw := HBoxContainer.new()
+	rw.alignment = BoxContainer.ALIGNMENT_CENTER
+	rw.add_theme_constant_override("separation", 22)
+	v.add_child(rw)
 	var ei := EmberIcon.new()
-	ei.custom_minimum_size = Vector2(70, 70)
-	er.add_child(ei)
-	er.add_child(label("+%d" % ember, 62, Color("ffb24a")))
-	v.add_child(er)
+	ei.custom_minimum_size = Vector2(96, 96)
+	_reward(rw, ei, "+%d" % gain["ember"], Color("ff8a2b"))
+	if int(gain["points"]) > 0:
+		_reward(rw, UiKit.badge("tree", 96, UiKit.PURPLE), "+%d" % gain["points"], UiKit.PURPLE)
+	for k: String in gain["loot"]:
+		var col := Color(GameData.items["colors"][SaveData.rarity(k)])
+		_reward(rw, UiKit.badge(SaveData.item_cfg(k)["icon"], 96, col), tr("I_" + k.get_slice(":", 0)), col.darkened(0.3))
+	var bt := button(tr("AGAIN"), UiKit.GREEN)
+	bt.pressed.connect(_restart)
+	v.add_child(bt)
 	var hb := button(tr("HEROES"), Color("4b86cf"))
 	hb.pressed.connect(_to_menu)
 	v.add_child(hb)
-	var bt := button(tr("AGAIN"), Color("4fae5a"))
-	bt.pressed.connect(_restart)
-	v.add_child(bt)
+
+
+func _reward(row: HBoxContainer, icon: Control, t: String, col: Color) -> void:
+	var c := VBoxContainer.new()
+	c.custom_minimum_size.x = 170
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	c.add_child(icon)
+	c.add_child(UiKit.wrap(UiKit.text(t, 34, col), true))
+	row.add_child(c)
+
+
+## Seviye atlayinca uc guc karti. Oyun secim yapilana kadar durur.
+func show_powers(list: Array[String]) -> void:
+	_release()
+	_picking = true
+	get_tree().paused = true
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.06, 0.14, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dim)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(cc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 28)
+	cc.add_child(v)
+	var t := UiKit.text(tr("LEVEL_UP"), 84, Color("ffd23e"), 22)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var t2 := UiKit.text(tr("PICK"), 50, Color.WHITE, 14)
+	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t2)
+	var born := Time.get_ticks_msec()
+	for i in list.size():
+		var id := list[i]
+		var p: Dictionary = GameData.powers["list"][id]
+		var have := int(b.powers.get(id, 0))
+		var col: Color = b.hero.color if p.has("hero") else Color(["e8573f", "4b86cf", "3aa66a"][i % 3])
+		var bt := UiKit.button("", UiKit.PAPER, 40, Vector2(920, 236))
+		v.add_child(bt)
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 34
+		row.offset_right = -34
+		row.offset_bottom = -8
+		row.add_theme_constant_override("separation", 32)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bt.add_child(row)
+		row.add_child(UiKit.badge(p["icon"], 164, col))
+		var tx := VBoxContainer.new()
+		tx.alignment = BoxContainer.ALIGNMENT_CENTER
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tx)
+		tx.add_child(UiKit.text(tr("P_" + id), 54))
+		tx.add_child(UiKit.wrap(UiKit.text(tr("D_" + id), 38, Color("7a5f55"))))
+		if not p.has("wall_heal"):
+			var pp := UiKit.Pips.new(int(p["max"]), have + 1, col)
+			pp.custom_minimum_size = Vector2(46 * int(p["max"]), 20)
+			pp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			tx.add_child(pp)
+		bt.modulate.a = 0.0
+		var tw := bt.create_tween()
+		tw.tween_interval(0.08 * i)
+		tw.tween_property(bt, "modulate:a", 1.0, 0.15)
+		bt.pressed.connect(func() -> void:
+			# Oynarken yanlislikla dokunma secim sayilmasin.
+			if not _picking or Time.get_ticks_msec() - born < 450:
+				return
+			_picking = false
+			dim.queue_free()
+			get_tree().paused = false
+			b.take_power(id))
+
+
+class XpBar:
+	extends Control
+	var _k := -1
+	var _lv := 1
+
+	func tick(b: Battle) -> void:
+		var k := int(100.0 * b.xp / b.xp_need())
+		if k != _k or _lv != b.xp_level:
+			_k = k
+			_lv = b.xp_level
+			queue_redraw()
+
+	func _draw() -> void:
+		draw_style_box(Hud.box(UiKit.INK, 16), Rect2(20, 6, 360, 32))
+		if _k > 3:
+			draw_style_box(Hud.box(Color("8f6bff"), 11), Rect2(26, 12, 348.0 * _k / 100.0, 20))
+		HudDraw.disc(self, Vector2(20, 22), 33, UiKit.INK)
+		HudDraw.disc(self, Vector2(20, 22), 26, Color("8f6bff"))
+		var f := Hud.bold_font()
+		var t := str(_lv)
+		draw_string(f, Vector2(20 - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x / 2, 35), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE)
 
 
 ## Kor: alev bicimli kalici para simgesi.
@@ -353,9 +450,9 @@ class CoinIcon:
 	func _draw() -> void:
 		var c := size / 2
 		var r := minf(c.x, c.y)
-		draw_circle(c, r, Color("c9761a"), true, -1, true)
-		draw_circle(c, r * 0.9, Color("ffc02e"), true, -1, true)
-		draw_circle(c, r * 0.68, Color("f0a21f"), true, -1, true)
+		HudDraw.disc(self, c, r, Color("c9761a"))
+		HudDraw.disc(self, c, r * 0.9, Color("ffc02e"))
+		HudDraw.disc(self, c, r * 0.68, Color("f0a21f"))
 		var k := r * 0.42
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k * 0.8, 0), c + Vector2(0, k), c + Vector2(-k * 0.8, 0)]), Color("fff0b0"))
 

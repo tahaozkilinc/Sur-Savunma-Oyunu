@@ -21,6 +21,7 @@ var _mesh_cache := {}
 var _ao: Array[Vector3] = []
 var _lamps: Array[Vector4] = []
 var _blob_basis := Basis(Vector3.UP, 0.313)
+var _tufts: Array[MeshInstance3D] = []
 var curves := {}
 var _trauma := 0.0
 var _focus := Vector3.ZERO
@@ -66,6 +67,7 @@ func setup(battle: Battle) -> void:
 	gm.set_shader_parameter("extent", EXTENT)
 	plane.material_override = gm
 	add_child(plane)
+	_freeze_ground(gm)
 	cam = Camera3D.new()
 	cam.fov = FOV
 	cam.near = 4.0
@@ -96,7 +98,7 @@ func _bake_viewport(px: int, bg: Color) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(px, px)
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Viewport.MSAA_4X if px > 1024 else Viewport.MSAA_2X
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -115,6 +117,24 @@ func _bake_viewport(px: int, bg: Color) -> SubViewport:
 	add_child(vp)
 	c.make_current()
 	return vp
+
+
+## Zemin bir kez pisince siradan dokuya cevrilir; buyuk cizim yuzeyi bellekten atilir.
+func _freeze_ground(gm: ShaderMaterial) -> void:
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var img := _bake_vp.get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	img.generate_mipmaps()
+	gm.set_shader_parameter("base_tex", ImageTexture.create_from_image(img))
+	_bake_vp.queue_free()
+
+
+## Cok yavas cihazda ot ve cicekler gizlenir.
+func set_detail(on: bool) -> void:
+	for t in _tufts:
+		t.visible = on
 
 
 ## Sonradan kurulan yapinin (kule) golgesini maskeye ekler.
@@ -239,6 +259,8 @@ func _commit_chunks() -> void:
 		mi.mesh = mesh
 		mi.material_override = tuft if key.ends_with("_ot") else (leaf if "yaprak" in key else solid)
 		add_child(mi)
+		if key.ends_with("_ot"):
+			_tufts.append(mi)
 		if not key.ends_with("_ot"):
 			var sh := MeshInstance3D.new()
 			sh.mesh = mesh
@@ -331,7 +353,9 @@ func shake(amount: float) -> void:
 func _want_focus() -> Vector3:
 	var p := b.hero.position
 	# Suru hep kadrajda tutmak icin kamera kahramani tam takip etmez.
-	return Vector3(clampf(p.x * 0.78, -8.2, 8.2), 0, clampf(p.z * 0.75 + 0.6, -6.5, 11))
+	# Kahraman ekranin ortasinin biraz ustunde durur: basparmak onu ortmez.
+	var lead := screen_dir(b.hero.move) * 1.7
+	return Vector3(clampf(p.x * 0.8 + lead.x, -8.6, 8.6), 0, clampf(p.z * 0.82 + 1.9 + lead.z, -5.5, 13))
 
 
 func snap_camera() -> void:
@@ -344,7 +368,7 @@ func tick(dt: float) -> void:
 	_t += dt
 	_blobs.end()
 	_glows.end()
-	_focus = _focus.lerp(_want_focus(), 1.0 - exp(-4.0 * dt))
+	_focus = _focus.lerp(_want_focus(), 1.0 - exp(-3.2 * dt))
 	var back := Vector3(0, sin(PITCH), cos(PITCH)).rotated(Vector3.UP, YAW)
 	_trauma = maxf(_trauma - dt * 1.6, 0.0)
 	var k := _trauma * _trauma * 0.9
