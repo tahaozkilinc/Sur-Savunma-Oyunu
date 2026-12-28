@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Son Fener - prototip</title>
+<meta name="claude:search" content="Son Fener (Last Lantern), a portrait one-thumb wall defense game prototype. Drag anywhere to move the lantern keeper, who attacks automatically; collect gold, build towers, hire archers and repair the wooden wall against waves of red clay soldiers. Bright low-poly 3D look, one level, about three minutes. Tower defense, castle defense, mobile game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#2b6b42;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;display:block;outline:none;touch-action:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#fff4d6;font:700 18px/1.4 ui-rounded,system-ui,sans-serif;background:radial-gradient(circle at 50% 42%,#5cb866,#2b6b42 70%);text-align:center;padding:24px;box-sizing:border-box}
+h1{margin:0;font-size:46px;line-height:1.05}
+#bar{width:min(260px,70vw);height:16px;border-radius:9px;background:#1b3d29;border:3px solid #fff4d6;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#ffc02e}
+#msg{min-height:1.4em;max-width:320px}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<div id="load"><h1>Son Fener</h1><div id="bar"><i></i></div><div id="msg">Yükleniyor / Loading</div></div>
+<script src="engine.js"></script>
+<script>
+{
+  const S = /*SIZES*/{};
+  const msg = document.getElementById('msg'), bar = document.querySelector('#bar i');
+  const fail = e => { console.error(e); msg.textContent = 'Açılamadı / Failed: ' + (e && e.message || e); };
+  // Motor dosyasi sikistirilmis gelir ve burada acilir.
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, opt) => {
+    const u = String(url && url.url || url);
+    const packed = u.endsWith('engine.wasm') ? 'engine.bin' : null;
+    if (!packed) return realFetch(url, opt);
+    const r = await realFetch(packed);
+    if (!r.ok) throw new Error(packed + ' ' + r.status);
+    return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': 'application/wasm'}});
+  };
+  const missing = Engine.getMissingFeatures({threads: false});
+  if (missing.length) fail(missing.join(', '));
+  else if (!window.DecompressionStream) fail('iOS 16.4+');
+  else new Engine({
+    canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'engine', mainPack: 'game.bin',
+    args: [], focusCanvas: true, experimentalVK: false, gdextensionLibs: [], fileSizes: S,
+    onProgress: (c, t) => { if (t) bar.style.width = Math.min(100, c / t * 100) + '%'; },
+  }).startGame().then(() => document.getElementById('load').remove(), fail);
+  for (const t of ['gesturestart', 'contextmenu']) addEventListener(t, e => e.preventDefault());
+  document.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
+}
+</script>
+</body>
+</html>

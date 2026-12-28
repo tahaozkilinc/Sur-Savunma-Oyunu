@@ -1,0 +1,30 @@
+{
+  "level_01": {
+    "region": "green_valley",
+    "wall_hp": 600,
+    "start_gold": 5,
+    "tutorial": true,
+    "paths": {
+      "main": [[13, 34], [13, 27], [10, 21], [2, 18.5], [-5, 16], [-6.5, 11], [-2.5, 7.5], [0, 4.2]]
+    },
+    "pads": [
+      {"type": "arrow_tower", "x": -5.6, "z": -2.2, "upgrade_dx": 2.45, "first": true},
+      {"type": "arrow_tower", "x": 5.6, "z": -2.2, "upgrade_dx": -2.45, "after_wave": 1},
+      {"type": "archer", "x": 0, "z": -5.4, "after_wave": 2},
+      {"type": "repair", "x": 0, "z": -2.0}
+    ],
+    "waves": [
+      {"delay": 1.0, "groups": [{"enemy": "clay_soldier", "path": "main", "count": 5, "interval": 1.0}], "start_at": 0.45},
+      {"delay": 1.0, "wait_for": "first_build", "groups": [{"enemy": "clay_soldier", "path": "main", "count": 14, "interval": 0.7}], "start_at": 0.2},
+      {"delay": 24, "groups": [{"enemy": "clay_soldier", "path": "main", "count": 22, "interval": 0.5}]},
+      {"delay": 26, "groups": [
+        {"enemy": "clay_soldier", "path": "main", "count": 26, "interval": 0.42},
+        {"enemy": "clay_brute", "path": "main", "count": 1, "interval": 1, "wait": 5}]},
+      {"delay": 28, "groups": [{"enemy": "clay_soldier", "path": "main", "count": 40, "interval": 0.32}]},
+      {"delay": 28, "groups": [
+        {"enemy": "clay_soldier", "path": "main", "count": 50, "interval": 0.3},
+        {"enemy": "clay_brute", "path": "main", "count": 3, "interval": 5, "wait": 3}]}
+    ],
+    "stars": {"two_wall": 0.5, "three_wall": 0.85}
+  }
+}

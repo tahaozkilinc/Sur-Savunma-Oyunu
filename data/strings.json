@@ -1,0 +1,14 @@
+{
+  "tr": {
+    "WAVE": "Dalga", "WIN": "Fener hâlâ yanıyor!", "LOSE": "Sur yıkıldı", "AGAIN": "Tekrar oyna",
+    "PAUSED": "Duraklatıldı", "RESUME": "Devam", "RESTART": "Baştan başla", "LANGUAGE": "Dil: Türkçe",
+    "FPS_ON": "FPS göster: açık", "FPS_OFF": "FPS göster: kapalı",
+    "STAT_TIME": "Süre", "STAT_KILLS": "Kırılan asker", "STAT_WALL": "Sur"
+  },
+  "en": {
+    "WAVE": "Wave", "WIN": "The lantern still burns!", "LOSE": "The wall has fallen", "AGAIN": "Play again",
+    "PAUSED": "Paused", "RESUME": "Resume", "RESTART": "Restart", "LANGUAGE": "Language: English",
+    "FPS_ON": "Show FPS: on", "FPS_OFF": "Show FPS: off",
+    "STAT_TIME": "Time", "STAT_KILLS": "Soldiers shattered", "STAT_WALL": "Wall"
+  }
+}

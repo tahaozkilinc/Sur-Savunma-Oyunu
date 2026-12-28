@@ -1,0 +1,52 @@
+extends Node
+## JSON verilerini ve dil metinlerini yukler. Her yerden GameData ile erisilir.
+
+var hero: Dictionary
+var enemies: Dictionary
+var towers: Dictionary
+var levels: Dictionary
+var show_fps := false
+
+
+func _ready() -> void:
+	hero = _load("hero")
+	enemies = _load("enemies")
+	towers = _load("towers")
+	levels = _load("levels")
+	var strings := _load("strings")
+	for lang: String in strings:
+		var t := Translation.new()
+		t.locale = lang
+		for key: String in strings[lang]:
+			t.add_message(key, strings[lang][key])
+		TranslationServer.add_translation(t)
+	TranslationServer.set_locale("tr" if OS.get_locale_language() == "tr" else "en")
+
+
+func _load(id: String) -> Dictionary:
+	var path := "res://data/%s.json" % id
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		return parsed
+	push_error("JSON okunamadi: " + path)
+	return {}
+
+
+func model(id: String) -> Node3D:
+	return (load("res://models/%s.tscn" % id) as PackedScene).instantiate()
+
+
+## Kalabalik nesneler (dusman, altin, ok) MultiMesh ile cizilir:
+## model sahnesindeki ilk MeshInstance3D'nin mesh'i kullanilir.
+func model_mesh(id: String) -> Mesh:
+	var root := model(id)
+	var found: Mesh = null
+	var list: Array[Node] = [root]
+	list.append_array(root.find_children("*", "MeshInstance3D", true, false))
+	for n in list:
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			found = mi.mesh
+			break
+	root.free()
+	return found

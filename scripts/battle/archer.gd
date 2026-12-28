@@ -1,0 +1,40 @@
+class_name Archer
+extends Node3D
+## Surun arkasinda bekleyen koylu okcu.
+
+var b: Battle
+var goal := Vector3.ZERO
+var _cd := 0.0
+var _phase := 0.0
+var _swing := 0.0
+var _model: Node3D
+
+
+func _ready() -> void:
+	_model = GameData.model("archer")
+	add_child(_model)
+	_model.scale = Vector3.ONE * 1.1
+	_cd = randf()
+
+
+func tick(dt: float) -> void:
+	var cfg: Dictionary = GameData.towers["archer"]
+	_cd = maxf(_cd - dt, 0.0)
+	_swing = maxf(_swing - dt * 5.0, 0.0)
+	var to := goal - position
+	if to.length() > 0.1:
+		position += to.limit_length(4.0 * dt)
+		_phase += dt * 12.0
+		_model.position.y = absf(sin(_phase)) * 0.12
+		_model.rotation.y = atan2(to.x, to.z)
+		return
+	_model.position.y = 0.0
+	_model.rotation.x = -sin(_swing * PI) * 0.18
+	var t := b.enemies.nearest(position, float(cfg["range"]))
+	if t == null or b.over:
+		return
+	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(t.pos.x - position.x, t.pos.z - position.z), 1.0 - exp(-10.0 * dt))
+	if _cd <= 0.0:
+		_cd = float(cfg["interval"]) * randf_range(0.92, 1.08)
+		_swing = 1.0
+		b.shots.fire(cfg["projectile"], position + Vector3.UP * 1.3, t, float(cfg["damage"]), 21.0)

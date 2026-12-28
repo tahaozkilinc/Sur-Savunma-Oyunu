@@ -1,0 +1,12 @@
+{
+  "clay_soldier": {
+    "model": "clay_soldier", "hp": 26, "speed": 1.7, "damage": 5,
+    "attack_interval": 1.2, "gold": 2, "radius": 0.45, "height": 1.4,
+    "scale": 1.0, "shake": 0.05
+  },
+  "clay_brute": {
+    "model": "clay_brute", "hp": 260, "speed": 1.05, "damage": 22,
+    "attack_interval": 1.7, "gold": 14, "radius": 0.95, "height": 2.1,
+    "scale": 1.0, "shake": 0.3
+  }
+}

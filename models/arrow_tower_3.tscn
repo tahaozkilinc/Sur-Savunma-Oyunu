@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://models/arrow_tower_3_base.res" id="1_g5ctl"]
+[ext_resource type="ArrayMesh" path="res://models/arrow_tower_3_head.res" id="2_wpuu6"]
+
+[node name="ArrowTower3" type="Node3D"]
+
+[node name="Base" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_g5ctl")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.9, 0)
+mesh = ExtResource("2_wpuu6")

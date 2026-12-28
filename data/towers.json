@@ -1,0 +1,17 @@
+{
+  "arrow_tower": {
+    "projectile": "arrow",
+    "levels": [
+      {"model": "arrow_tower_1", "cost": 15, "damage": 13, "interval": 0.85, "range": 10.0},
+      {"model": "arrow_tower_2", "cost": 45, "damage": 21, "interval": 0.7, "range": 10.8},
+      {"model": "arrow_tower_3", "cost": 90, "damage": 32, "interval": 0.55, "range": 11.6}
+    ]
+  },
+  "archer": {
+    "model": "archer",
+    "projectile": "arrow",
+    "costs": [20, 30, 45],
+    "damage": 7, "interval": 1.0, "range": 9.0
+  },
+  "repair": {"cost": 10, "heal": 0.15}
+}
