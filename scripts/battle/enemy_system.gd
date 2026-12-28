@@ -72,7 +72,7 @@ func prewarm(kinds: Array[String]) -> void:
 func _pool(id: String) -> InstPool:
 	if not _pools.has(id):
 		var one: bool = GameData.enemies[id].get("boss", false)
-		_pools[id] = InstPool.create(self, GameData.model_mesh(GameData.enemies[id]["model"]), 6 if one else CAP, false, true)
+		_pools[id] = InstPool.create(self, GameData.soft_mesh(GameData.model_mesh(GameData.enemies[id]["model"]), 0.16), 6 if one else CAP, false, true)
 	return _pools[id]
 
 

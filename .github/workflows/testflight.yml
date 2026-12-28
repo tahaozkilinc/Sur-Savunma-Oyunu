@@ -10,7 +10,7 @@ permissions:
 concurrency: testflight
 jobs:
   yukle:
-    runs-on: macos-26
+    runs-on: macos-26-intel   # ARM makineler yogun olunca is hic baslamiyor
     timeout-minutes: 45
     env:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

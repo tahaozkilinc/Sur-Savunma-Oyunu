@@ -21,11 +21,16 @@ var glow := Color(1.0, 0.72, 0.3)   # silah ucundaki isik
 var _mi: MeshInstance3D
 var _worn := "-"
 
+const SOFT := 0.30    # renk yumusatma: 0 = canli, 1 = gri
+var light := false    # savasta kucuk gorunur: daha az ucgen yeter
+
 static var _meshes := {}
+static var _outfits := {}   # hazir kiyafetler: savasa her giriste yeniden kurulmaz
 
 
-static func create(id: String) -> HeroModel:
+static func create(id: String, for_battle := false) -> HeroModel:
 	var h := HeroModel.new()
+	h.light = for_battle
 	h._build(id)
 	return h
 
@@ -48,7 +53,6 @@ func _build(hero: String) -> void:
 	if not _meshes.has(id):
 		_meshes[id] = _flatten(src.mesh)
 	_mi = MeshInstance3D.new()
-	_mi.mesh = _meshes[id]
 	_mi.material_override = mat
 	_mi.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 5, 4))
 	_skel.add_child(_mi)
@@ -108,9 +112,13 @@ func dress(eq: Dictionary) -> void:
 	var weapon: String = eq.get("weapon", "")
 	if weapon:
 		glow = Color(GameData.items["list"][weapon.get_slice(":", 0)]["glow"])
-	if parts.is_empty():
-		_mi.mesh = _meshes[id]
+	if light:
+		key += " hafif"
+	if _outfits.has(key):
+		_mi.mesh = _outfits[key]
 		return
+	if _outfits.size() > 12:
+		_outfits.clear()
 	var a: Array = (_body_without_prop() if weapon else _meshes[id] as ArrayMesh).surface_get_arrays(0)
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -137,6 +145,9 @@ func dress(eq: Dictionary) -> void:
 		for i in gi.size():
 			gi[i] += base
 		ix.append_array(gi)
+	cs = GameData.soften(cs, SOFT)
+	if light:
+		ix = _simplify(vs, ix)
 	var out := []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = vs
@@ -148,6 +159,21 @@ func dress(eq: Dictionary) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 	_mi.mesh = mesh
+	_outfits[key] = mesh
+
+
+## Sekli bozmadan ucgen sayisini azaltir.
+func _simplify(vs: PackedVector3Array, ix: PackedInt32Array) -> PackedInt32Array:
+	var st := SurfaceTool.new()
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = vs
+	a[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	st.create_from(m, 0)
+	var r := st.generate_lod(0.02, ix.size() / 5 * 2)
+	return r if r.size() > 300 else ix
 
 
 func _body_without_prop() -> ArrayMesh:

@@ -43,7 +43,7 @@ func _ready() -> void:
 	max_hp = float(stats["hp"])
 	hp = max_hp
 	position = HOME
-	_model = HeroModel.create(cfg["model"])
+	_model = HeroModel.create(cfg["model"], true)
 	_model.scale = Vector3.ONE * 0.92
 	add_child(_model)
 	_model.dress(SaveData.equip)

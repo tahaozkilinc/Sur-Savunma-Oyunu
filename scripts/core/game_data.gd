@@ -49,6 +49,27 @@ func model(id: String) -> Node3D:
 	return (_scenes[id] as PackedScene).instantiate()
 
 
+## Renkleri yumusatir: k = 0 oldugu gibi, 1 = gri. Yuklemede bir kez yapilir,
+## her karede maliyeti yoktur. Isikli parcalar (silah, tas) daha az solar.
+func soften(cols: PackedColorArray, k: float) -> PackedColorArray:
+	for i in cols.size():
+		var c := cols[i]
+		var f := k if c.a > 0.6 else k * 0.45
+		var g := c.r * 0.30 + c.g * 0.59 + c.b * 0.11
+		var m := 1.0 - 0.1 * f
+		cols[i] = Color(lerpf(c.r, g * 1.02, f) * m, lerpf(c.g, g, f) * m, lerpf(c.b, g * 0.97, f) * m, c.a)
+	return cols
+
+
+func soft_mesh(src: Mesh, k: float) -> Mesh:
+	var a := src.surface_get_arrays(0)
+	a[Mesh.ARRAY_COLOR] = soften(a[Mesh.ARRAY_COLOR], k)
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	out.surface_set_material(0, src.surface_get_material(0))
+	return out
+
+
 ## Kalabalik nesneler (dusman, altin, ok) MultiMesh ile cizilir:
 ## model sahnesindeki ilk MeshInstance3D'nin mesh'i kullanilir.
 func model_mesh(id: String) -> Mesh:
