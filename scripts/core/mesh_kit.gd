@@ -50,6 +50,8 @@ func box(xf: Transform3D, size: Vector3, col: Color, bevel := 0.04) -> void:
 			var n := Vector3.ZERO
 			n[axis] = sa
 			quad(ps[0], ps[1], ps[2], ps[3], (xf.basis * n).normalized(), col)
+			if b <= 0.0:
+				continue
 			# Bu eksen ile bir sonraki eksen arasindaki pah.
 			for su: float in [-1.0, 1.0]:
 				var e: Array[Vector3] = []
@@ -64,7 +66,7 @@ func box(xf: Transform3D, size: Vector3, col: Color, bevel := 0.04) -> void:
 				en[axis] = sa
 				en[u] = su
 				quad(e[0], e[1], e[3], e[2], (xf.basis * en).normalized(), col.lightened(0.08))
-	for i in 8:
+	for i in (8 if b > 0.0 else 0):
 		var s3 := Vector3(1 if i & 1 else -1, 1 if i & 2 else -1, 1 if i & 4 else -1)
 		var p0: Vector3 = pt.call(0, s3)
 		var cn := (p0 - center).normalized()

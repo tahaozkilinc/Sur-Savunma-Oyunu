@@ -1,14 +1,21 @@
 shader_type spatial;
-render_mode diffuse_lambert_wrap, specular_disabled;
-uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
-uniform vec3 grass_a : source_color = vec3(0.34, 0.62, 0.33);
-uniform vec3 grass_b : source_color = vec3(0.27, 0.55, 0.31);
-varying vec2 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+render_mode unshaded;
+// Pisirilmis zemin + golge maskesi + suzulen bulut golgesi.
+uniform sampler2D base_tex : repeat_disable, filter_linear;
+uniform sampler2D shadow_tex : repeat_disable, filter_linear;
+uniform sampler2D noise_tex : repeat_enable, filter_linear;
+uniform vec2 center;
+uniform float extent;
+varying vec2 v_uv;
+varying vec2 v_cloud;
+void vertex() {
+	vec2 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	v_uv = (wp - center) / extent + 0.5;
+	v_cloud = wp * 0.011 + TIME * vec2(0.006, 0.003);
+}
 void fragment() {
-	float n = texture(noise_tex, wp * 0.028).r;
-	float m = texture(noise_tex, wp * 0.15 + 0.3).r;
-	float t = smoothstep(0.38, 0.62, n * 0.75 + m * 0.25);
-	ALBEDO = mix(grass_a, grass_b, t);
-	ROUGHNESS = 1.0;
+	float s = 1.0 - texture(shadow_tex, v_uv).r;
+	float cl = smoothstep(0.50, 0.66, texture(noise_tex, v_cloud).r);
+	vec3 c = texture(base_tex, v_uv).rgb;
+	ALBEDO = c * mix(vec3(1.0), vec3(0.55, 0.63, 0.76), max(s, cl * 0.26));
 }

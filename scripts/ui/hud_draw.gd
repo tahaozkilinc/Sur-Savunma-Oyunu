@@ -4,6 +4,7 @@ extends Control
 
 var hud: Hud
 var _font: Font
+var _warm := 3
 
 
 func _ready() -> void:
@@ -20,6 +21,9 @@ func _bar(c: Vector2, w: float, h: float, k: float, col: Color) -> void:
 func _draw() -> void:
 	var b := hud.b
 	var cam := b.world.cam
+	if _warm > 0:
+		_warm -= 1
+		_text(Vector2(-900, -900), "0123456789+-", 48, Color.WHITE, 1.0)
 	for e in b.enemies.list:
 		if e.hp < e.max_hp and not e.dead:
 			var p := cam.unproject_position(e.pos + Vector3.UP * (e.height + 0.3))
@@ -58,10 +62,14 @@ func _draw() -> void:
 
 
 func _text(p: Vector2, s: String, z: int, col: Color, a: float) -> void:
-	var w := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
-	var o := p - Vector2(w / 2, 0)
-	draw_string_outline(_font, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.28), Color(0.15, 0.08, 0.08, a))
-	draw_string(_font, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(col, a))
+	# Yazi hep tek boyda uretilir, buyume donusumle yapilir. Her boy icin yeni
+	# harf dokusu uretmek oyunu anlik olarak takiltiyordu.
+	const BASE := 48
+	var o := Vector2(-_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE).x / 2, 0)
+	draw_set_transform(p, 0.0, Vector2.ONE * (float(z) / BASE))
+	draw_string_outline(_font, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE, 13, Color(0.15, 0.08, 0.08, a))
+	draw_string(_font, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, BASE, Color(col, a))
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Sonsuzluk isareti cizen parmak: "surukle" demek, yazisiz.

@@ -6,4 +6,4 @@
 render_priority = 0
 shader = ExtResource("1_jqaus")
 shader_parameter/flash = null
-shader_parameter/glow = null
+shader_parameter/sway = null

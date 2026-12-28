@@ -6,7 +6,8 @@ class Enemy:
 	extends RefCounted
 	var cfg: Dictionary
 	var type: String
-	var curve: Curve3D
+	var path: PackedVector3Array
+	var length := 0.0
 	var dist := 0.0
 	var lane := 0.0
 	var pos := Vector3.ZERO
@@ -25,11 +26,13 @@ class Enemy:
 const COLS := 7
 const ROWS := 4
 const GAP := 0.95
+const STEP := 0.3
 
 var b: Battle
 var list: Array[Enemy] = []
 var _slots: Array = []
 var _pools := {}
+var _paths := {}
 var _spawned := 0
 
 
@@ -47,8 +50,9 @@ func spawn(type: String, path: String, at: float) -> void:
 	var e := Enemy.new()
 	e.cfg = GameData.enemies[type]
 	e.type = type
-	e.curve = b.world.curves[path]
-	e.dist = e.curve.get_baked_length() * at
+	e.path = _path(path)
+	e.length = (e.path.size() - 2) * STEP
+	e.dist = e.length * at
 	_spawned += 1
 	e.radius = float(e.cfg["radius"])
 	# Ikili sira halinde yuru.
@@ -64,10 +68,23 @@ func spawn(type: String, path: String, at: float) -> void:
 
 
 func _path_pos(e: Enemy) -> Vector3:
-	var p := e.curve.sample_baked(e.dist)
-	var q := e.curve.sample_baked(e.dist + 0.4)
-	var d := (q - p).normalized()
-	return p + Vector3(-d.z, 0, d.x) * e.lane
+	var f := clampf(e.dist / STEP, 0.0, e.path.size() - 1.001)
+	var i := int(f)
+	var p := e.path[i]
+	var d := e.path[i + 1] - p
+	return p + d * (f - i) + Vector3(-d.z, 0, d.x) * (e.lane / STEP)
+
+
+## Yol egrisi bir kez orneklenir, her karede egri hesabi yapilmaz.
+func _path(id: String) -> PackedVector3Array:
+	if not _paths.has(id):
+		var c: Curve3D = b.world.curves[id]
+		var l := c.get_baked_length()
+		var pts := PackedVector3Array()
+		for i in int(l / STEP) + 1:
+			pts.append(c.sample_baked(i * STEP, true))
+		_paths[id] = pts
+	return _paths[id]
 
 
 func slot_pos(i: int) -> Vector3:
@@ -113,6 +130,7 @@ func _die(e: Enemy, from: Vector3) -> void:
 	b.kills += 1
 	var big := e.radius > 0.7
 	b.fx.burst(e.pos + Vector3.UP * 0.4, Color("e0402f"), 22 if big else 7, 1.5 if big else 1.0)
+	b.fx.puff(e.pos + Vector3.UP * 0.4, 7 if big else 3, 1.7 if big else 0.9, Color("ffd9c2"))
 	b.fx.spark(e.pos + Vector3.UP * 0.7, 2.6 if big else 1.5)
 	b.world.shake(float(e.cfg["shake"]))
 	b.coins.drop(e.pos, int(e.cfg["gold"]), (e.pos - from).normalized())
@@ -148,7 +166,7 @@ func _move(e: Enemy, dt: float) -> void:
 			b.hero.hurt(float(e.cfg["damage"]))
 	elif b.wall.broken:
 		target = e.pos + Vector3(-e.pos.x * 0.15, 0, -2)
-	elif e.dist < e.curve.get_baked_length() - 0.5:
+	elif e.dist < e.length - 0.5:
 		e.dist += speed * dt
 		target = _path_pos(e)
 	else:
@@ -200,6 +218,7 @@ func _draw_enemy(e: Enemy, dt: float) -> void:
 	var sq := 1.0 + e.flash * 0.14
 	bs = bs.scaled_local(Vector3(sq, 2.0 - sq, sq) * float(e.cfg["scale"]))
 	var fwd := Vector3(sin(e.yaw), 0, cos(e.yaw)) * sin(e.lunge * PI) * 0.3
+	b.world.blob(e.pos, e.radius * 1.25)
 	var pool: InstPool = _pools[e.type]
 	var i := pool.add(Transform3D(bs, e.pos + fwd + Vector3.UP * hop))
 	if i >= 0:

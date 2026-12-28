@@ -9,6 +9,7 @@ var broken := false
 var _segments: Array[Node3D] = []
 var _gate: Node3D
 var _gate_bad: Node3D
+var _shadow: Node3D
 var _shake := 0.0
 var _t := 0.0
 var _mat: ShaderMaterial
@@ -18,7 +19,7 @@ func _ready() -> void:
 	max_hp = float(b.level["wall_hp"])
 	hp = max_hp
 	_mat = (load("res://models/toon_material.tres") as ShaderMaterial).duplicate()
-	for i in 14:
+	for i in 12:
 		var s := GameData.model("wall_segment")
 		var side := 1.0 if i % 2 else -1.0
 		s.position.x = side * (4.0 + (i / 2) * 4.0)
@@ -29,6 +30,7 @@ func _ready() -> void:
 	_gate_bad = GameData.model("gate_broken")
 	_gate_bad.visible = false
 	add_child(_gate_bad)
+	_shadow = b.world.add_shadow(self)
 	for s: Node3D in [_segments[0], _segments[1], _gate, _gate_bad]:
 		for m in s.find_children("*", "MeshInstance3D", true, false):
 			(m as MeshInstance3D).material_override = _mat
@@ -46,6 +48,10 @@ func hurt(dmg: float, x: float) -> void:
 		broken = true
 		_gate_bad.visible = false
 		b.world.shake(0.8)
+		_shadow.queue_free()
+		b.world.refresh_shadows()
+		for i in 6:
+			b.fx.puff(Vector3(-6 + i * 2.4, 0.4, 0), 5, 2.0)
 		for i in 5:
 			b.fx.burst(Vector3(-4 + i * 2, 0.8, 0), Color("a06a42"), 14, 1.6)
 		for i in _segments.size():

@@ -6,9 +6,21 @@ const YAW := -0.5
 const PITCH := 0.92
 const DIST := 34.0
 const FOV := 36.0
+const EXTENT := 64.0
+const CENTER := Vector2(0, 2)
 
 var b: Battle
 var cam: Camera3D
+var _noise_tex: Texture2D
+var _bake_vp: SubViewport
+var _mask_vp: SubViewport
+var _blobs: InstPool
+var _glows: InstPool
+var _chunks := {}
+var _mesh_cache := {}
+var _ao: Array[Vector3] = []
+var _lamps: Array[Vector4] = []
+var _blob_basis := Basis(Vector3.UP, 0.313)
 var curves := {}
 var _trauma := 0.0
 var _focus := Vector3.ZERO
@@ -17,55 +29,130 @@ var _t := 0.0
 
 func setup(battle: Battle) -> void:
 	b = battle
-	_light()
-	var noise := _noise()
-	var plane := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(150, 150)
-	var gm := ShaderMaterial.new()
-	gm.shader = load("res://shaders/ground.gdshader")
-	gm.set_shader_parameter("noise_tex", noise)
-	pm.material = gm
-	plane.mesh = pm
-	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(plane)
-	var rm := ShaderMaterial.new()
-	rm.shader = load("res://shaders/road.gdshader")
-	rm.set_shader_parameter("noise_tex", noise)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("6fb56a")
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	_noise_tex = _noise()
+	_bake_vp = _bake_viewport(2048, Color("76c45c"))
+	_mask_vp = _bake_viewport(1024, Color.WHITE)
+	var grass := MeshInstance3D.new()
+	var gp := PlaneMesh.new()
+	gp.size = Vector2.ONE * EXTENT
+	grass.mesh = gp
+	grass.position = Vector3(CENTER.x, 0, CENTER.y)
+	grass.material_override = _shader_mat("bake_grass")
+	_bake_vp.add_child(grass)
+	var rm := _shader_mat("bake_road")
 	var i := 0
 	for id: String in b.level["paths"]:
 		var pts: Array = b.level["paths"][id]
 		curves[id] = _curve(pts)
-		_ribbon(_curve(pts + [[0, 0.0], [-0.3, -5], [-2.5, -9.5], [-3.4, -14.8]]), 3.6, 0.02 + i * 0.01, rm)
+		_ribbon(_curve(pts + [[0, 0.0], [-0.3, -5], [-2.5, -9.5], [-3.4, -14.8]]), 3.8, 0.1 + i * 0.05, rm)
 		i += 1
+	# Koy meydani ve evlere giden patika.
+	_ribbon(_curve([[-8.5, -11.6], [-3, -11.8], [3.6, -10.4], [5.4, -12.2]]), 2.6, 0.3, rm)
 	_scenery()
+	var plane := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE * 100.0
+	plane.mesh = pm
+	var gm := _shader_mat("ground")
+	gm.set_shader_parameter("base_tex", _bake_vp.get_texture())
+	gm.set_shader_parameter("shadow_tex", _mask_vp.get_texture())
+	gm.set_shader_parameter("center", CENTER)
+	gm.set_shader_parameter("extent", EXTENT)
+	plane.material_override = gm
+	add_child(plane)
 	cam = Camera3D.new()
 	cam.fov = FOV
-	cam.near = 1.0
-	cam.far = 120.0
+	cam.near = 4.0
+	cam.far = 90.0
 	add_child(cam)
+	cam.make_current()
+	_blobs = InstPool.create(self, _quad("blob"), 220)
+	_glows = InstPool.create(self, _quad("glow"), 60)
 
 
-func _light() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, 62, 0)
-	sun.light_color = Color("fff0d2")
-	sun.light_energy = 1.05
-	sun.shadow_enabled = true
-	sun.shadow_opacity = 0.75
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 62.0
-	sun.shadow_bias = 0.06
-	add_child(sun)
+func _shader_mat(id: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % id)
+	if id in ["ground", "bake_grass", "bake_road"]:
+		m.set_shader_parameter("noise_tex", _noise_tex)
+	return m
+
+
+func _quad(shader: String) -> Mesh:
+	var q := PlaneMesh.new()
+	q.size = Vector2(2, 2)
+	q.material = _shader_mat(shader)
+	return q
+
+
+## Tepeden bakan, bir kez cizilen doku. Zemin ve sabit golgeler buraya pisirilir.
+func _bake_viewport(px: int, bg: Color) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(px, px)
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("8fc7a0")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("b9cdf5")
-	env.ambient_light_energy = 0.55
+	env.background_color = bg
 	var we := WorldEnvironment.new()
 	we.environment = env
-	add_child(we)
+	vp.add_child(we)
+	var c := Camera3D.new()
+	c.projection = Camera3D.PROJECTION_ORTHOGONAL
+	c.size = EXTENT
+	c.position = Vector3(CENTER.x, 30, CENTER.y)
+	c.rotation.x = -PI / 2
+	c.near = 0.1
+	c.far = 60.0
+	vp.add_child(c)
+	add_child(vp)
+	c.make_current()
+	return vp
+
+
+## Sonradan kurulan yapinin (kule) golgesini maskeye ekler.
+func add_shadow(node: Node3D) -> Node3D:
+	var root := Node3D.new()
+	var m := _shader_mat("bake_shadow")
+	for src: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if not src.is_visible_in_tree():
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = src.mesh
+		mi.transform = src.global_transform
+		mi.material_override = m
+		mi.custom_aabb = AABB(Vector3(-10, -1, -10), Vector3(20, 12, 20))
+		root.add_child(mi)
+	_mask_vp.add_child(root)
+	refresh_shadows()
+	return root
+
+
+func refresh_shadows() -> void:
+	_mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Hareketli birimlerin yumusak golgesi; her karede yeniden eklenir.
+func blob(p: Vector3, r: float) -> void:
+	_blobs.add(Transform3D(_blob_basis.scaled_local(Vector3(r * 1.35, 1, r)), Vector3(p.x - r * 0.5, 0.04, p.z + r * 0.16)))
+
+
+func glow(p: Vector3, r: float) -> void:
+	_glows.add(Transform3D((cam.basis * Basis(Vector3.RIGHT, PI / 2)).scaled_local(Vector3(r, 1, r)), p))
+
+
+func begin_frame() -> void:
+	_blobs.begin()
+	_glows.begin()
+	for l: Vector4 in _lamps:
+		glow(Vector3(l.x, l.y, l.z), l.w * (1.0 + 0.06 * sin(_t * 5.0 + l.x * 3.0)))
 
 
 func _noise() -> Texture2D:
@@ -73,7 +160,7 @@ func _noise() -> Texture2D:
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.02
 	n.fractal_octaves = 3
-	var img := n.get_seamless_image(128, 128)
+	var img := n.get_seamless_image(256, 256)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
@@ -109,60 +196,114 @@ func _ribbon(c: Curve3D, width: float, y: float, m: Material) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	mi.sorting_offset = y
+	_bake_vp.add_child(mi)
 
 
-func _place(id: String, x: float, z: float, yaw := 0.0, sc := 1.0) -> void:
-	var m := GameData.model(id)
-	m.position = Vector3(x, 0, z)
-	m.rotation_degrees.y = yaw
-	m.scale = Vector3.ONE * sc
-	add_child(m)
+func _place(id: String, x: float, z: float, yaw := 0.0, sc := 1.0, ao := 0.0) -> void:
+	_static(id, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)).scaled(Vector3.ONE * sc), Vector3(x, 0, z)))
+	if ao > 0.0:
+		_ao.append(Vector3(x, z, ao))
+
+
+## Sabit modeli bulundugu bolgenin tek parca mesh'ine ekler (az cizim cagrisi).
+func _static(id: String, xf: Transform3D) -> void:
+	if not _mesh_cache.has(id):
+		_mesh_cache[id] = GameData.model_mesh(id)
+	var leafy := id.begins_with("tree") or id in ["grass", "flower_1", "flower_2", "bush"]
+	var key := "%d_%d_%s" % [floori(xf.origin.x / 14.0), floori(xf.origin.z / 14.0), "yaprak" if leafy else "kati"]
+	if id in ["grass", "flower_1", "flower_2"]:
+		key += "_ot"
+	if not _chunks.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_chunks[key] = st
+	(_chunks[key] as SurfaceTool).append_from(_mesh_cache[id], 0, xf)
+
+
+func _commit_chunks() -> void:
+	var solid: Material = load("res://models/toon_material.tres")
+	var leaf := (solid as ShaderMaterial).duplicate() as ShaderMaterial
+	leaf.set_shader_parameter("sway", 0.022)
+	var tuft := leaf.duplicate() as ShaderMaterial
+	tuft.set_shader_parameter("sway", 0.16)
+	var shadow := _shader_mat("bake_shadow")
+	for key: String in _chunks:
+		var mesh := (_chunks[key] as SurfaceTool).commit()
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = tuft if key.ends_with("_ot") else (leaf if "yaprak" in key else solid)
+		add_child(mi)
+		if not key.ends_with("_ot"):
+			var sh := MeshInstance3D.new()
+			sh.mesh = mesh
+			sh.material_override = shadow
+			sh.extra_cull_margin = 20.0
+			_mask_vp.add_child(sh)
+	_chunks.clear()
+	var ao := InstPool.create(_bake_vp, _quad("blob"), maxi(_ao.size(), 1))
+	ao.sorting_offset = 5.0
+	ao.begin()
+	for a in _ao:
+		ao.add(Transform3D(Basis.from_scale(Vector3(a.z, 1, a.z)), Vector3(a.x, 0.6, a.y)))
+	ao.end()
 
 
 func _scenery() -> void:
-	_place("lantern_tower", -3.5, -15.5, 0, 1.0)
-	_place("cottage_1", -9.5, -9.0, 35)
-	_place("cottage_2", 5.5, -12.5, -25)
-	_place("cottage_1", 1.8, -19.5, -8)
-	_place("cottage_2", -11.5, -17.0, 60)
-	_place("lamp_post", 1.4, -8.2, -60)
-	_place("lamp_post", -4.6, -7.0, 90)
-	_place("barrel", -6.6, -7.2, 20)
-	_place("barrel", 7.6, -9.4, 120)
-	_place("barrel", 2.8, -10.4, 200)
+	_place("lantern_tower", -3.5, -15.5, 0, 1.0, 3.2)
+	_place("cottage_1", -9.5, -9.0, 35, 1.0, 2.9)
+	_place("cottage_2", 5.5, -12.5, -25, 1.0, 2.9)
+	_place("cottage_1", 2.4, -19.5, -8, 1.0, 2.9)
+	_place("cottage_2", -11.5, -17.0, 60, 1.0, 2.9)
+	_place("lamp_post", 1.4, -8.2, -60, 1.0, 0.5)
+	_place("lamp_post", -4.6, -7.0, 90, 1.0, 0.5)
+	_place("barrel", -6.6, -7.2, 20, 1.0, 0.9)
+	_place("barrel", 7.9, -9.8, 120, 1.0, 0.9)
+	_place("well", 2.6, -11.6, 20, 1.0, 1.4)
+	_place("crops", 10.2, -8.6, -12, 1.0, 2.2)
+	_place("hay", 8.6, -5.6, 30, 1.0, 0.9)
+	_place("hay", 9.8, -5.1, 75, 0.85, 0.8)
+	_place("hay", -9.4, -5.2, 10, 1.0, 0.9)
+	_place("flag", -1.9, -7.9, 0, 1.0, 0.4)
+	_place("flag", 8.0, -2.4, 0, 1.15, 0.4)
+	_place("flag", -8.3, -2.4, 0, 1.15, 0.4)
+	for f: Array in [[8.0, -7.3, 78], [8.3, -10.4, -100], [10.0, -6.7, -12], [12.1, -7.1, -12], [-12.0, -7.2, 15], [-14.0, -7.8, 15], [-7.4, -12.8, 100]]:
+		_place("fence", f[0], f[1], f[2])
+	# Isikli noktalar: x, y, z, yaricap.
+	_lamps = [Vector4(-3.5, 5.4, -15.5, 3.4), Vector4(-1.75, 2.6, 0, 1.0), Vector4(1.75, 2.6, 0, 1.0), Vector4(1.05, 1.2, -8.0, 0.9), Vector4(-4.2, 1.2, -7.0, 0.9)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
 	for x: float in [-27.0, -11.0, 6.0, 23.0]:
-		_place("cliff", x, -29.0 + rng.randf_range(-1, 1), 0, 1.0)
-	_place("cliff", 30, -14, -80)
-	_place("cliff", 33, 6, -90)
-	_place("cliff", -31, -16, 80)
-	# Tekrarlanan bitkiler tek cizim cagrisiyla cizilir.
-	var spots := {"tree_round": [], "tree_pine": [], "rock": [], "grass": [], "flower_1": [], "flower_2": []}
-	var want := {"tree_round": 34, "tree_pine": 44, "rock": 26, "grass": 260, "flower_1": 45, "flower_2": 45}
+		_place("cliff", x, -27.0 + rng.randf_range(-1, 1), 0, 1.0)
+	_place("cliff", 27, -12, -80)
+	_place("cliff", 29, 6, -90)
+	_place("cliff", -29, -14, 80)
+	var want := {"tree_round": 26, "tree_autumn": 9, "tree_pine": 40, "rock": 22, "bush": 34, "grass": 300, "flower_1": 45, "flower_2": 45}
 	for id: String in want:
 		var big := id.begins_with("tree") or id == "rock"
-		var tries := 0
-		while (spots[id] as Array).size() < want[id] and tries < 4000:
-			tries += 1
-			var p := Vector3(rng.randf_range(-27, 27), 0, rng.randf_range(-26, 38))
+		var left: int = want[id]
+		for tries in 4000:
+			if left == 0:
+				break
+			var p := Vector3(rng.randf_range(-23, 23), 0, rng.randf_range(-23, 32))
 			if big and absf(p.x) < 11.5 and p.z > -21 and p.z < 17:
 				continue
-			if absf(p.z) < 1.4 or _road_dist(p) < (3.4 if big else 2.1):
+			if absf(p.z) < 1.4 or _road_dist(p) < (3.6 if big else 2.3):
 				continue
-			if not big and p.z < -1 and p.z > -7 and absf(p.x) < 6.5:
+			if not big and p.z < -1 and p.z > -7 and absf(p.x) < 8.5:
 				continue
-			var s := rng.randf_range(0.8, 1.35)
-			(spots[id] as Array).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), p))
-	for id: String in spots:
-		var arr: Array = spots[id]
-		var pool := InstPool.create(self, GameData.model_mesh(id), arr.size(), false, false, not id in ["grass", "flower_1", "flower_2"])
-		pool.begin()
-		for xf: Transform3D in arr:
-			pool.add(xf)
-		pool.end()
+			if id == "bush" and p.z < 0 and p.z > -21 and absf(p.x) < 13:
+				continue
+			var s := rng.randf_range(0.8, 1.4)
+			# Otlar kume halinde dursun.
+			var n := 1 if big or id == "bush" else 3
+			for k in n:
+				var q := p + Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6)) * float(k > 0)
+				_static(id, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s * (1.0 - k * 0.15)), q))
+			if big or id == "bush":
+				_ao.append(Vector3(p.x, p.z, s * (1.05 if big else 0.7)))
+			left -= 1
+	_commit_chunks()
 
 
 func _road_dist(p: Vector3) -> float:
@@ -190,11 +331,14 @@ func _want_focus() -> Vector3:
 
 func snap_camera() -> void:
 	_focus = _want_focus()
+	begin_frame()
 	tick(0.0)
 
 
 func tick(dt: float) -> void:
 	_t += dt
+	_blobs.end()
+	_glows.end()
 	_focus = _focus.lerp(_want_focus(), 1.0 - exp(-4.0 * dt))
 	var back := Vector3(0, sin(PITCH), cos(PITCH)).rotated(Vector3.UP, YAW)
 	_trauma = maxf(_trauma - dt * 1.6, 0.0)

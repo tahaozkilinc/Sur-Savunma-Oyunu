@@ -21,6 +21,7 @@ var _swing := 0.0
 var _flash := 0.0
 var _vel := Vector3.ZERO
 var _yaw := 0.0
+var _dust := 0.0
 var _model: Node3D
 var _staff: Node3D
 var _legs: Array[Node3D] = []
@@ -79,6 +80,7 @@ func hurt(dmg: float) -> void:
 		respawn = float(cfg["respawn_time"])
 		b.fx.burst(position + Vector3.UP * 0.6, Color("5b97e8"), 16, 1.2)
 		b.world.shake(0.4)
+		b.fx.puff(position + Vector3.UP * 0.5, 6, 1.3)
 		visible = false
 
 
@@ -111,6 +113,16 @@ func tick(dt: float) -> void:
 	position.y = 0.0 if b.wall.broken else smoothstep(0.0, 1.0, near) * 2.0
 	_attack()
 	_animate(dt)
+	b.world.blob(position, 0.62)
+	b.world.glow(_staff.global_position + _staff.global_basis * Vector3(0, 0.7, 0.28) if _staff else position + Vector3.UP, 0.95 + _swing * 0.7)
+	_dust += _dust_rate(dt)
+	if _dust > 1.0:
+		_dust = 0.0
+		b.fx.puff(position + Vector3.UP * 0.1, 1, 0.5, Color("f0dfc0"))
+
+
+func _dust_rate(dt: float) -> float:
+	return dt * _vel.length() * 1.1 if position.y < 0.05 else 0.0
 
 
 func _attack() -> void:

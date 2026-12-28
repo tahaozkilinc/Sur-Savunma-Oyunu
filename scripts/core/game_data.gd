@@ -32,8 +32,13 @@ func _load(id: String) -> Dictionary:
 	return {}
 
 
+var _scenes := {}
+
+
 func model(id: String) -> Node3D:
-	return (load("res://models/%s.tscn" % id) as PackedScene).instantiate()
+	if not _scenes.has(id):
+		_scenes[id] = load("res://models/%s.tscn" % id)
+	return (_scenes[id] as PackedScene).instantiate()
 
 
 ## Kalabalik nesneler (dusman, altin, ok) MultiMesh ile cizilir:

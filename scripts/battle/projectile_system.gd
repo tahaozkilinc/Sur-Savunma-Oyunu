@@ -51,6 +51,8 @@ func tick(dt: float) -> void:
 			continue
 		s.dir = to.normalized()
 		s.p += s.dir * step
+		if s.kind == "light_bolt":
+			b.world.glow(s.p, 0.75)
 		# Modelin onu +Z.
 		(_pools[s.kind] as InstPool).add(Transform3D(Basis.looking_at(s.dir, Vector3.UP if absf(s.dir.y) < 0.98 else Vector3.RIGHT, true), s.p))
 	for id: String in _pools:

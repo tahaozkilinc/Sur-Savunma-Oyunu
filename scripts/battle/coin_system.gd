@@ -18,10 +18,16 @@ const MAX := 420
 var b: Battle
 var list: Array[Coin] = []
 var _pool: InstPool
+var _rest: InstPool      # yerde duranlar: yalnizca degisince guncellenir
+var _rest_blob: InstPool
+var _dirty := false
+var _turn := 0
 
 
 func _ready() -> void:
 	_pool = InstPool.create(self, GameData.model_mesh("coin"), MAX + 60)
+	_rest = InstPool.create(self, GameData.model_mesh("coin"), MAX + 60)
+	_rest_blob = InstPool.create(self, b.world._quad("blob"), MAX + 60)
 
 
 func drop(pos: Vector3, amount: int, dir: Vector3) -> void:
@@ -58,6 +64,7 @@ func collect_all() -> void:
 		if c.state != 3:
 			c.state = 2
 			c.t = 0.0
+	_dirty = true
 
 
 func nearest_ground(from: Vector3) -> Coin:
@@ -78,6 +85,8 @@ func tick(dt: float) -> void:
 	var pr := float(GameData.hero["pickup_radius"])
 	var got := 0
 	var removed := false
+	_turn += 1
+	var check := b.hero.alive and _turn % 3 == 0
 	_pool.begin()
 	for c in list:
 		match c.state:
@@ -89,6 +98,7 @@ func tick(dt: float) -> void:
 					c.p.y = 0.1
 					if absf(c.v.y) < 2.0:
 						c.state = 1
+						_dirty = true
 						c.r = Vector3(randf_range(-0.35, 0.35), c.r.y, randf_range(-0.35, 0.35))
 					else:
 						c.v = Vector3(c.v.x * 0.5, -c.v.y * 0.4, c.v.z * 0.5)
@@ -97,9 +107,11 @@ func tick(dt: float) -> void:
 					c.state = 2
 					c.t = 0.0
 			1:
-				if b.hero.alive and _near(c.p, h, pr):
+				if check and _near(c.p, h, pr):
 					c.state = 2
 					c.t = 0.0
+					_dirty = true
+				continue
 			2:
 				c.t += dt
 				c.p = c.p.move_toward(h, (5.0 + c.t * 45.0) * dt)
@@ -118,6 +130,16 @@ func tick(dt: float) -> void:
 		if c.state != 9:
 			_pool.add(Transform3D(Basis.from_euler(c.r), c.p))
 	_pool.end()
+	if _dirty:
+		_dirty = false
+		_rest.begin()
+		_rest_blob.begin()
+		for c in list:
+			if c.state == 1:
+				_rest.add(Transform3D(Basis.from_euler(c.r), c.p))
+				_rest_blob.add(Transform3D(Basis.from_scale(Vector3(0.36, 1, 0.3)), Vector3(c.p.x - 0.09, 0.03, c.p.z - 0.05)))
+		_rest.end()
+		_rest_blob.end()
 	if removed:
 		list = list.filter(func(c: Coin) -> bool: return c.state != 9)
 	if got > 0:

@@ -28,18 +28,21 @@ var over := false
 var wave := 0            # baslamis dalga sayisi
 var wave_timer := 0.0
 var spawn_queue: Array[Dictionary] = []
+var perf := false
 var _slow := 0.0
+var _cost := {}
+var _frames := 0
+var _worst := 0.0
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	perf = "--perf" in args
+	if perf:
+		Quality.locked = true   # olcumde cozunurluk sabit kalsin
 	for a in args:
 		if a.begins_with("--seed="):
 			seed(int(a.trim_prefix("--seed=")))
-	if OS.has_feature("web"):
-		# Telefon tarayicisinda 3D cozunurlugu sinirla, arayuz tam netlikte kalir.
-		var w := float(DisplayServer.window_get_size().x)
-		get_viewport().scaling_3d_scale = clampf(900.0 / maxf(w, 1.0), 0.5, 1.0)
 	level = GameData.levels[LEVEL_ID]
 	gold = int(level["start_gold"])
 	world = World.new()
@@ -75,6 +78,8 @@ func _ready() -> void:
 	guide.b = self
 	add_child(guide)
 	world.snap_camera()
+	add_child(Quality.new())
+	_prewarm()
 	wave_timer = float(level["waves"][0]["delay"])
 	for a in args:
 		if a.begins_with("--bot"):
@@ -92,23 +97,73 @@ func _process(delta: float) -> void:
 	if not over:
 		time += dt
 		_tick_waves(dt)
-	hero.tick(dt)
-	enemies.tick(dt)
+	world.begin_frame()
+	_run("hero", hero.tick, dt)
+	_run("enemies", enemies.tick, dt)
+	_run("towers", _tick_towers, dt)
+	_run("shots", shots.tick, dt)
+	_run("coins", coins.tick, dt)
+	_run("pads", _tick_pads, dt)
+	_run("fx", fx.tick, dt)
+	guide.tick(dt)
+	_run("world", world.tick, dt)
+	_run("hud", hud.tick, dt)
+	if perf:
+		_perf_report(delta)
+	if not over and wave >= wave_count() and spawn_queue.is_empty() and enemies.alive_count() == 0:
+		_finish(true)
+
+
+## Ilk kullanimda takilma olmasin diye modelleri ve golgelendiricileri bastan yukler.
+func _prewarm() -> void:
+	for l: Dictionary in GameData.towers["arrow_tower"]["levels"]:
+		GameData.model(l["model"]).free()
+	for id: String in ["up_arrow", "archer", "hammer"]:
+		GameData.model(id).free()
+	hud.prewarm()
+	fx.prewarm(hero.position)
+
+
+func _run(id: String, f: Callable, dt: float) -> void:
+	if not perf:
+		f.call(dt)
+		return
+	var t := Time.get_ticks_usec()
+	f.call(dt)
+	_cost[id] = int(_cost.get(id, 0)) + Time.get_ticks_usec() - t
+
+
+func _tick_towers(dt: float) -> void:
 	for t in towers:
 		t.tick(dt)
 	for a in archers:
 		a.tick(dt)
-	shots.tick(dt)
-	coins.tick(dt)
+
+
+func _tick_pads(dt: float) -> void:
 	for p in pads:
 		p.tick(dt)
 	wall.tick(dt)
-	fx.tick(dt)
-	guide.tick(dt)
-	world.tick(dt)
-	hud.tick(dt)
-	if not over and wave >= wave_count() and spawn_queue.is_empty() and enemies.alive_count() == 0:
-		_finish(true)
+
+
+## --perf ile acilir: 120 karede bir ortalama maliyetleri yazar.
+func _perf_report(delta: float) -> void:
+	_frames += 1
+	_worst = maxf(_worst, delta)
+	if _frames < 120:
+		return
+	var parts := PackedStringArray()
+	var sum := 0.0
+	for id: String in _cost:
+		var ms := float(_cost[id]) / _frames / 1000.0
+		sum += ms
+		parts.append("%s=%.2f" % [id, ms])
+	print("PERF toplam=%.2fms %s | cizim=%d ucgen=%d kare=%.1fms en_kotu=%.0fms dusman=%d" % [sum, " ".join(parts),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		1000.0 / maxf(Engine.get_frames_per_second(), 1.0), _worst * 1000.0, enemies.alive_count()])
+	_cost.clear()
+	_frames = 0
+	_worst = 0.0
 
 
 func wave_count() -> int:

@@ -21,6 +21,9 @@ h1{margin:0;font-size:46px;line-height:1.05}
 <script src="engine.js"></script>
 <script>
 {
+  // 3x ekranlarda goz farki gormez ama ekran karti 2 kattan fazla is yapar.
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  Object.defineProperty(window, 'devicePixelRatio', {get: () => dpr});
   const S = /*SIZES*/{};
   const msg = document.getElementById('msg'), bar = document.querySelector('#bar i');
   const fail = e => { console.error(e); msg.textContent = 'Açılamadı / Failed: ' + (e && e.message || e); };
@@ -39,7 +42,7 @@ h1{margin:0;font-size:46px;line-height:1.05}
   else if (!window.DecompressionStream) fail('iOS 16.4+');
   else new Engine({
     canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'engine', mainPack: 'game.bin',
-    args: [], focusCanvas: true, experimentalVK: false, gdextensionLibs: [], fileSizes: S,
+    args: location.hash === '#stress' ? ['--', '--bot=stress', '--perf'] : [], focusCanvas: true, experimentalVK: false, gdextensionLibs: [], fileSizes: S,
     onProgress: (c, t) => { if (t) bar.style.width = Math.min(100, c / t * 100) + '%'; },
   }).startGame().then(() => document.getElementById('load').remove(), fail);
   for (const t of ['gesturestart', 'contextmenu']) addEventListener(t, e => e.preventDefault());

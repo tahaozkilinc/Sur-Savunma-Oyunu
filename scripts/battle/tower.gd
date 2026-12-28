@@ -7,9 +7,12 @@ var type := "arrow_tower"
 var level := 0
 var cfg: Dictionary
 var _cd := 0.0
+var _seek := 0.0
+var _target: EnemySystem.Enemy
 var _kick := 0.0
 var _pop := 0.0
 var _model: Node3D
+var _shadow: Node3D
 var _head: Node3D
 var _head_z := 0.0
 
@@ -23,6 +26,9 @@ func set_level(lv: int) -> void:
 	add_child(_model)
 	_head = _model.get_node_or_null("Head")
 	_pop = 1.0
+	if _shadow:
+		_shadow.queue_free()
+	_shadow = b.world.add_shadow(_model)
 
 
 func tick(dt: float) -> void:
@@ -32,7 +38,12 @@ func tick(dt: float) -> void:
 		_pop = maxf(_pop - dt * 2.4, 0.0)
 		var s := 1.0 + sin(_pop * PI * 3.0) * _pop * 0.3
 		_model.scale = Vector3(s, 2.0 - s, s)
-	var t := b.enemies.nearest(position, float(cfg["range"]), true)
+	_seek -= dt
+	if _seek <= 0.0 or (_target and _target.dead):
+		_seek = 0.15
+		_target = b.enemies.nearest(position, float(cfg["range"]), true)
+	var t := _target
+	b.world.glow(position + Vector3.UP * (2.9 + level * 0.4), 0.8 if level == 3 else 0.01)
 	if t == null or b.over:
 		return
 	var muzzle := position + Vector3.UP * 2.6

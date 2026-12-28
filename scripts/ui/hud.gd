@@ -124,6 +124,27 @@ static func button(t: String, col: Color) -> Button:
 	return bt
 
 
+func prewarm() -> void:
+	# Kenar karartmasi: tek kucuk doku, sahneye derinlik verir.
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	gr.colors = PackedColorArray([Color(0.05, 0.1, 0.2, 0), Color(0.05, 0.1, 0.2, 0), Color(0.05, 0.1, 0.2, 0.34)])
+	var tx := GradientTexture2D.new()
+	tx.gradient = gr
+	tx.fill = GradientTexture2D.FILL_RADIAL
+	tx.fill_from = Vector2(0.5, 0.5)
+	tx.fill_to = Vector2(1.0, 1.0)
+	tx.width = 64
+	tx.height = 64
+	var v := TextureRect.new()
+	v.texture = tx
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.stretch_mode = TextureRect.STRETCH_SCALE
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(v)
+	_root.move_child(v, 0)
+
+
 func gold_bump() -> void:
 	_bump = 1.0
 
@@ -147,7 +168,7 @@ func tick(dt: float) -> void:
 	_gold_box.scale = Vector2.ONE * (1.0 + _bump * 0.1)
 	_hurt = maxf(_hurt - dt * 2.5, 0.0)
 	_wave.text = "%s %d/%d" % [tr("WAVE"), b.wave, b.wave_count()] if b.wave > 0 else ""
-	_fps.text = "%d FPS" % Engine.get_frames_per_second() if GameData.show_fps else ""
+	_fps.text = "%d FPS  %d%%" % [Engine.get_frames_per_second(), int(Quality.STEPS[Quality.step] * 100)] if GameData.show_fps else ""
 	_draw.queue_redraw()
 
 

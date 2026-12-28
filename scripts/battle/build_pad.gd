@@ -187,7 +187,8 @@ func _complete() -> void:
 				b.towers.append(tower)
 			tower.set_level(built)
 			b.fx.spark(position + Vector3.UP * 2.0, 4.0)
-			b.fx.burst(position, Color("e8dcc0"), 18, 1.2)
+			b.fx.burst(position, Color("e8dcc0"), 14, 1.2)
+			b.fx.puff(position + Vector3.UP * 0.3, 12, 2.2)
 		"archer":
 			var a := Archer.new()
 			a.b = b

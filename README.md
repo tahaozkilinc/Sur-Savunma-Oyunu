@@ -26,6 +26,13 @@ tools/build_models.gd çalıştırılırsa models/ içindeki yer tutucular yenid
     godot --headless --path . --fixed-fps 30 -- --bot --seed=1
 --bot=lazy ilk kuleyi kurup bırakan oyuncuyu, --bot=stress 140 düşmanı dener.
 
+## Grafik ve hız kuralları
+- Işık shaders/toon.gdshader içinde köşe başına hesaplanır; sahnede gerçek ışık ve gerçek zamanlı gölge yoktur.
+- Zemin ve sabit gölgeler açılışta bir kez dokuya pişirilir (scripts/battle/world.gd).
+- Kalabalık birimlerin modeli 600 üçgeni geçmemelidir.
+- scripts/core/quality.gd kare hızı düşerse 3D çözünürlüğü azaltır.
+- Web sürümünde adresin sonuna #stress eklemek 140 düşmanlı ölçümü başlatır.
+
 ## Web derlemesi
     tools/build_web.sh
 Çıktı build/site klasörüne yazılır. Godot web dışa aktarma şablonları gerekir.
