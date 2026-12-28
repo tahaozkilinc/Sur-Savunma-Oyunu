@@ -283,13 +283,12 @@ func _set_pause(on: bool) -> void:
 			SaveData.store()
 			Quality.reset()
 			_reopen()],
-		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void:
-			GameData.show_fps = not GameData.show_fps
-			_reopen()],
 	]
-	v.add_child(UiKit.sound_row(func() -> void:
-		b.pick_music()
-		_reopen()))
+	if not OS.has_feature("mobile"):
+		items.append(["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void:
+			GameData.show_fps = not GameData.show_fps
+			_reopen()])
+	UiKit.sound_rows(v, b.song)
 	for it: Array in items:
 		var bt := button(tr(it[0]), it[1])
 		bt.pressed.connect(it[2], CONNECT_DEFERRED)

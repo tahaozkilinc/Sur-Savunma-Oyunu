@@ -41,7 +41,7 @@ Parçalar art/gear.py içinde çizilir ve kahramanla aynı iskeleti kullanır. E
     godot --headless --path . -s tools/import_gear.gd
 
 ## Ses
-Bütün ses ve müzikler art/sounds.py ile üretilir (numpy ve ffmpeg gerekir). Bir sesi değiştirmek için assets/audio içindeki dosyayı aynı adla değiştirmek yeter. Ses düzeyleri data/sounds.json içindedir.
+Ses efektleri art/sounds.py ile üretilir. Müzikler art/music.py içinde bestelenir ve FluidR3 çalgı sesleriyle (MIT lisansı, assets/audio/LISANS.txt) kaydedilir; mido, numpy, fluidsynth, fluid-soundfont-gm ve ffmpeg gerekir. Bir sesi değiştirmek için assets/audio içindeki dosyayı aynı adla değiştirmek yeter. Ses düzeyleri data/sounds.json içindedir.
 
 ## Reklam ve satın alma (yer tutucu)
 Gerçek reklam ya da ödeme YOKTUR. Pencereleri scripts/core/shop.gd açar; gerçek SDK bağlanırken yalnızca _ad_begin() ve _pay() değişir.

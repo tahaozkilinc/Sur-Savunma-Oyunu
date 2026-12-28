@@ -1,6 +1,6 @@
-"""Oyunun butun sesleri ve muzikleri. Hepsi burada sentezlenir, hazir kayit yoktur.
-Kullanim: python art/sounds.py   (numpy ve ffmpeg gerekir) -> assets/audio"""
-import os, subprocess, sys, wave
+"""Oyunun ses efektleri. Hepsi burada sentezlenir, hazir kayit yoktur. Muzikler: art/music.py
+Kullanim: python art/sounds.py   (numpy gerekir) -> assets/audio"""
+import os, wave
 import numpy as np
 
 SR = 32000
@@ -131,136 +131,6 @@ def sfx():
     return s
 
 
-# ------------------------------------------------------------- muzik
-class Song:
-    """Dongunun sonu basina sarilir; tekrar ederken bosluk duyulmaz."""
-    def __init__(self, bpm, bars, beats=4):
-        self.b = 60 / bpm
-        self.n = int(bars * beats * self.b * SR)
-        self.y = np.zeros((self.n, 2))
-
-    def add(self, beat, x, g, pan=0.0):
-        i = int(beat * self.b * SR) % self.n
-        idx = (i + np.arange(len(x))) % self.n
-        np.add.at(self.y[:, 0], idx, x * g * (1 - max(pan, 0)))
-        np.add.at(self.y[:, 1], idx, x * g * (1 + min(pan, 0)))
-
-    def echo(self, beats, g, times=2):
-        src = self.y.copy()
-        for k in range(1, times + 1):
-            self.y += np.roll(src[:, ::-1] if k % 2 else src, int(beats * k * self.b * SR), axis=0) * g ** k
-
-
-def flute(f, d, vib=1.0):
-    t = T(d)
-    ph = 2 * np.pi * f * np.cumsum(1 + .005 * vib * np.sin(2 * np.pi * 5.2 * t) * np.minimum(t / .3, 1)) / SR
-    e = np.minimum(t / .05, 1) * np.minimum((d - t) / .09, 1)
-    return (np.sin(ph) + .28 * np.sin(2 * ph) + .1 * np.sin(3 * ph)) * e * .7 + noise(d, 1500, 5000) * e * .03
-
-
-def pad(f, d):
-    t = T(d)
-    e = np.minimum(t / .5, 1) * np.minimum((d - t) / .5, 1)
-    return sum(np.sin(2 * np.pi * f * (1 + c) * t * h) / h ** 1.6 for c in (-.002, .0025) for h in (1, 2, 3)) * e * .4
-
-
-def bass(f, d):
-    t = T(d)
-    return (np.sin(2 * np.pi * f * t) + .45 * np.sin(4 * np.pi * f * t) + .2 * np.sin(6 * np.pi * f * t)) * env(d, .006, 2.2, .02)
-
-
-KICK = mix((0, thud(130, 42, .24, 5), 1), (0, noise(.01, 1000), .2))
-SNARE = mix((0, noise(.16, 800, 7000) * env(.16, .001, 6), .7), (0, thud(260, 170, .1), .5))
-TOM = thud(150, 72, .32, 5)
-SHAKE = noise(.06, 5000) * env(.06, .012, 4)
-
-
-def compose(bpm, root, chords, tune, style):
-    """chords: (kok kaymasi, uclu) listesi, olcu basina bir. tune: (vurus, sure, nota) listesi."""
-    bars = len(chords)
-    s = Song(bpm, bars)
-    cache = {}
-    def once(kind, f, d):
-        k = (kind, round(f, 2), round(d, 3))
-        if k not in cache:
-            cache[k] = {"p": pluck, "b": bass, "pad": pad}[kind](f, d)
-        return cache[k]
-    for i, (o, tri) in enumerate(chords):
-        at = i * 4
-        notes = [root + o + t for t in tri]
-        for n in notes:
-            s.add(at, once("pad", n2f(n), 4.2 * s.b), .05 if style != "menu" else .075, (n % 3 - 1) * .3)
-        if style == "menu":
-            for k, j in enumerate((0, 1, 2, 3, 2, 1, 2, 1)):
-                n = (notes + [notes[0] + 12])[j] + 12
-                s.add(at + k * .5, once("p", n2f(n), 1.1), .2, .35 if k % 2 else -.35)
-            for k in (0, 2.5):
-                s.add(at + k, once("b", n2f(root + o - 12), .9), .24)
-            for k in range(8):
-                s.add(at + k * .5, SHAKE, .035 if k % 2 else .02, .4)
-        else:
-            boss = style == "boss"
-            pat = (0, .75, 1.5, 2, 2.75, 3.5) if boss else (0, 1, 1.5, 2, 3, 3.5)
-            for k in pat:
-                s.add(at + k, once("b", n2f(root + o - 12 + (12 if k in (1.5, 3.5) else 0)), .34), .3)
-            for k in range(8):
-                j = (0, 2, 1, 2, 3, 2, 1, 2)[k]
-                n = (notes + [notes[0] + 12])[j] + (0 if boss else 12)
-                s.add(at + k * .5, once("p", n2f(n), .6), .15, .4 if k % 2 else -.4)
-            for k in ((0, .75, 2, 2.5) if boss else (0, 2, 2.5)):
-                s.add(at + k, KICK, .5)
-            for k in (1, 3):
-                s.add(at + k, SNARE, .26 if boss else .2)
-            for k in range(8):
-                s.add(at + k * .5, SHAKE, .07 if k % 2 else .04, .3)
-            if i % 4 == 3:
-                for k in range(4):
-                    s.add(at + 3 + k * .25, TOM * (.7 + .1 * k), .32, -.3 + .2 * k)
-    for beat, d, n in tune:
-        x = horn(n2f(root + n), d * s.b * .95) * .8 if style == "boss" else flute(n2f(root + n + 12), d * s.b * .97)
-        s.add(beat, x, .17 if style != "boss" else .2, .1)
-    s.echo(.75, .22)
-    return s.y
-
-
-MIN, MAJ = (0, 3, 7), (0, 4, 7)
-
-
-def music():
-    """Ezgiler: her satir bir olcu, (sure, nota) ikilileri; None = sus."""
-    def tune(bars):
-        out, at = [], 0
-        for bar in bars:
-            for d, n in bar:
-                if n is not None:
-                    out.append((at, d, n))
-                at += d
-        return out
-    menu = tune([[(1.5, 7), (.5, 9), (1, 12), (1, 9)], [(2, 7), (1, 4), (1, 7)], [(1.5, 9), (.5, 7), (1, 5), (1, 9)], [(3, 7), (1, None)],
-                 [(1.5, 4), (.5, 5), (1, 7), (1, 12)], [(2, 11), (1, 9), (1, 7)], [(1, 5), (1, 9), (1, 7), (1, 2)], [(3, 4), (1, None)],
-                 [(1, 12), (1, 14), (2, 16)], [(1.5, 14), (.5, 12), (2, 11)], [(1, 9), (1, 12), (1, 14), (1, 12)], [(3, 7), (1, None)],
-                 [(1.5, 9), (.5, 7), (1, 5), (1, 4)], [(1, 5), (1, 7), (2, 9)], [(1.5, 7), (.5, 5), (1, 2), (1, 4)], [(3, 0), (1, None)]])
-    mc = [(0, MAJ), (7, MAJ), (5, MAJ), (0, MAJ), (-3, MIN), (4, MIN), (5, MAJ), (7, MAJ), (0, MAJ), (7, MAJ), (5, MAJ), (0, MAJ), (5, MAJ), (-3, MIN), (7, MAJ), (0, MAJ)]
-    vale = tune([[(1, 0), (.5, 3), (.5, 5), (2, 7)], [(1, 10), (1, 7), (2, 5)], [(1, 3), (.5, 5), (.5, 7), (1, 8), (1, 7)], [(3, 5), (1, None)],
-                 [(1, 0), (.5, 3), (.5, 5), (2, 7)], [(1, 10), (1, 12), (2, 10)], [(1, 8), (1, 7), (1, 5), (1, 3)], [(3, 0), (1, None)],
-                 [(1.5, 12), (.5, 10), (2, 7)], [(1.5, 10), (.5, 8), (2, 5)], [(1, 7), (1, 8), (1, 10), (1, 7)], [(3, 5), (1, None)],
-                 [(1.5, 12), (.5, 10), (2, 7)], [(1, 8), (1, 7), (2, 3)], [(1, 5), (1, 7), (1, 5), (1, 2)], [(3, 0), (1, None)]])
-    vc = [(0, MIN), (-2, MAJ), (-4, MAJ), (-2, MAJ), (0, MIN), (3, MAJ), (-4, MAJ), (0, MIN), (0, MIN), (-2, MAJ), (3, MAJ), (-2, MAJ), (0, MIN), (-4, MAJ), (-5, MIN), (0, MIN)]
-    wood = tune([[(1.5, 7), (.5, 8), (1, 7), (1, 4)], [(1, 5), (1, 4), (2, 1)], [(1, 0), (1, 1), (1, 4), (1, 5)], [(3, 7), (1, None)],
-                 [(1.5, 10), (.5, 8), (1, 7), (1, 8)], [(1, 7), (1, 5), (2, 4)], [(1, 5), (1, 4), (1, 1), (1, 4)], [(3, 0), (1, None)]] * 2)
-    wc = [(0, MAJ), (1, MAJ), (0, MAJ), (-2, MIN), (0, MAJ), (5, MIN), (1, MAJ), (0, MAJ)] * 2
-    frost = tune([[(2, 12), (1, 10), (1, 7)], [(3, 8), (1, 7)], [(2, 5), (1, 7), (1, 3)], [(4, 2)],
-                  [(2, 12), (1, 14), (1, 15)], [(3, 14), (1, 10)], [(2, 8), (1, 7), (1, 5)], [(4, 7)],
-                  [(1, 3), (1, 5), (2, 7)], [(1, 8), (1, 10), (2, 12)], [(2, 10), (1, 8), (1, 7)], [(4, 5)],
-                  [(1, 3), (1, 5), (2, 7)], [(2, 12), (2, 11)], [(2, 8), (1, 7), (1, 2)], [(3, 0), (1, None)]])
-    fc = [(0, MIN), (-4, MAJ), (5, MIN), (7, MIN), (0, MIN), (-2, MAJ), (-4, MAJ), (7, MAJ), (0, MIN), (-4, MAJ), (3, MAJ), (-2, MAJ), (0, MIN), (5, MIN), (7, MAJ), (0, MIN)]
-    boss = tune([[(.5, 0), (.5, 0), (1, 3), (1, 1), (1, 0)], [(2, 7), (2, 6)], [(.5, 0), (.5, 0), (1, 3), (1, 5), (1, 6)], [(3, 7), (1, None)],
-                 [(1, 8), (1, 7), (1, 5), (1, 3)], [(2, 5), (2, 1)], [(1, 0), (1, 1), (1, 3), (1, 1)], [(3, 0), (1, None)]] * 2)
-    bc = [(0, MIN), (1, MAJ), (0, MIN), (-5, MAJ), (-4, MAJ), (1, MAJ), (-2, MIN), (0, MIN)] * 2
-    return {"menu": (100, 55, mc, menu, "menu"), "green_valley": (122, 57, vc, vale, "battle"), "amber_wood": (126, 52, wc, wood, "battle"),
-            "frost_pass": (114, 50, fc, frost, "battle"), "boss": (138, 50, bc, boss, "boss")}
-
-
 def write(path, x):
     x = np.atleast_2d(x.T).T
     d = (np.clip(x, -1, 1) * 32767).astype("<i2")
@@ -273,16 +143,5 @@ def write(path, x):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    only = sys.argv[1:]
-    if not only or "sfx" in only:
-        for k, x in sfx().items():
-            write(os.path.join(OUT, k + ".wav"), x / np.abs(x).max() * .85)
-    for k, a in music().items():
-        if only and k not in only:
-            continue
-        y = compose(*a)
-        y = np.tanh(y / np.abs(y).max() * 1.5) * .8
-        tmp = os.path.join(OUT, "_%s.wav" % k)
-        write(tmp, y)
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-c:a", "libvorbis", "-q:a", "2", os.path.join(OUT, "music_%s.ogg" % k)], check=True)
-        os.remove(tmp)
+    for k, x in sfx().items():
+        write(os.path.join(OUT, k + ".wav"), x / np.abs(x).max() * .85)

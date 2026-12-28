@@ -662,9 +662,7 @@ func _settings() -> void:
 	]
 	if not OS.has_feature("mobile"):
 		items.append(["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps])
-	v.add_child(UiKit.sound_row(func() -> void:
-		Sfx.music("menu")
-		_settings()))
+	UiKit.sound_rows(v, func() -> String: return "menu")
 	for it: Array in items:
 		var bt := UiKit.button(tr(it[0]), it[1], 48, Vector2(0, 124))
 		bt.pressed.connect(func() -> void:
@@ -685,6 +683,7 @@ func _settings() -> void:
 func _privacy() -> void:
 	var v := _open_popup(tr("PRIVACY"))
 	v.add_child(UiKit.wrap(UiKit.text(tr("PRIVACY_TEXT"), 42, Color("6b5346")), true))
+	v.add_child(UiKit.wrap(UiKit.text(FileAccess.get_file_as_string("res://assets/audio/LISANS.txt").strip_edges(), 19, Color("a08a78")), true))
 	var cl := UiKit.button(tr("GO_ON"), UiKit.YELLOW, 52, Vector2(0, 130))
 	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
 	v.add_child(cl)

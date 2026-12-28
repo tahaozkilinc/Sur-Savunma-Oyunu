@@ -141,17 +141,89 @@ class Pips:
 			draw_rect(r.grow(-3), col if i < on else Color("bba98a"))
 
 
-## Ses ve muzik anahtarlari yan yana. after: durum degisince pencereyi yenile.
-static func sound_row(after: Callable) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
-	for k: String in ["sound", "music"]:
-		var on: bool = SaveData.get(k)
-		var bt := button(TranslationServer.translate(k.to_upper() + ("_ON" if on else "_OFF")), GREEN if on else Color("a99c88"), 44, Vector2(0, 118))
-		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bt.pressed.connect(func() -> void:
-			SaveData.set(k, not on)
-			SaveData.store()
-			after.call(), CONNECT_DEFERRED)
-		row.add_child(bt)
-	return row
+## Efekt ve muzik seviyesi cubuklari. song(): o an calmasi gereken parca.
+static func sound_rows(v: BoxContainer, song: Callable) -> void:
+	for k: String in ["music", "sound"]:
+		var s := VolumeBar.new()
+		s.value = SaveData.get(k)
+		s.icon = "note" if k == "music" else "speaker"
+		s.label = TranslationServer.translate(k.to_upper())
+		s.custom_minimum_size = Vector2(0, 118)
+		s.moved.connect(func(x: float) -> void:
+			if k == "music":
+				Sfx.set_music(x, song.call())
+			else:
+				SaveData.sound = x
+				Sfx.play("coin"))
+		s.released.connect(SaveData.store)
+		v.add_child(s)
+
+
+## Parmakla suruklenen ses cubugu. Simgeye dokununca susar ya da geri acilir.
+class VolumeBar:
+	extends Control
+	signal moved(x: float)
+	signal released
+	const LEFT := 116.0
+	const RIGHT := 36.0
+	var value := 0.8
+	var icon := ""
+	var label := ""
+	var _hold := false
+	var _back := 0.8
+	var _ic: Icon
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		_ic = Icon.make(icon, 76, INK)
+		_ic.position = Vector2(8, 20)
+		_ic.size = Vector2(76, 76)
+		_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_ic)
+		_show()
+
+	func _show() -> void:
+		_ic.modulate.a = 1.0 if value > 0.0 else 0.35
+		queue_redraw()
+
+	func _put(x: float) -> void:
+		x = snappedf(clampf(x, 0.0, 1.0), 0.05)
+		if x == value:
+			return
+		value = x
+		_show()
+		moved.emit(x)
+
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed and ev.position.x < LEFT - 20.0:
+				if value > 0.0:
+					_back = value
+				_put(0.0 if value > 0.0 else _back)
+				released.emit()
+			elif ev.pressed:
+				_hold = true
+				_put(_at(ev.position.x))
+			elif _hold:
+				_hold = false
+				released.emit()
+			accept_event()
+		elif ev is InputEventMouseMotion and _hold:
+			_put(_at(ev.position.x))
+			accept_event()
+
+	func _at(x: float) -> float:
+		return (x - LEFT) / (size.x - LEFT - RIGHT)
+
+	func _draw() -> void:
+		var w := size.x - LEFT - RIGHT
+		var f := Hud.bold_font()
+		draw_string(f, Vector2(LEFT, 38), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, INK)
+		draw_string(f, Vector2(LEFT, 38), "%d%%" % roundi(value * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, w, 38, Color("8a6a4f"))
+		draw_style_box(Hud.box(INK, 20), Rect2(LEFT - 6, 58, w + 12, 40))
+		draw_style_box(Hud.box(Color("d8c6a0"), 14), Rect2(LEFT, 64, w, 28))
+		if value > 0.0:
+			draw_style_box(Hud.box(Color("ffb12e"), 14), Rect2(LEFT, 64, maxf(w * value, 28.0), 28))
+		var c := Vector2(LEFT + w * value, 78)
+		draw_circle(c, 33, INK)
+		draw_circle(c, 26, Color("fff6e0"))

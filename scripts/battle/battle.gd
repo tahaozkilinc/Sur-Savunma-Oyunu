@@ -264,7 +264,11 @@ func add_gold(n: int) -> void:
 
 ## Patron sahadayken muzik degisir.
 func pick_music() -> void:
-	Sfx.music("" if over else ("boss" if enemies.boss else str(level["region"])))
+	Sfx.music(song())
+
+
+func song() -> String:
+	return "" if over else ("boss" if enemies.boss else str(level["region"]))
 
 
 ## Sur can bitince bir kez reklamla devam hakki. true: yikilma beklesin.

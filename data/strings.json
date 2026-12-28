@@ -282,10 +282,6 @@
     "SIDE_DAILY": "Günlük",
     "N_road_tower": "Yol kulesi",
     "ND_road_tower": "Artık yolun kenarına da kule kurabilirsin. Sürü sura varmadan erimeye başlar.",
-    "SOUND_ON": "Ses: Açık",
-    "SOUND_OFF": "Ses: Kapalı",
-    "MUSIC_ON": "Müzik: Açık",
-    "MUSIC_OFF": "Müzik: Kapalı",
     "SHOP": "Mağaza",
     "SIDE_SHOP": "Mağaza",
     "SHOP_NOTE": "Deneme sürümü: gerçek reklam ve ödeme yoktur",
@@ -318,9 +314,11 @@
     "IN1": "Eski kil ordusu uyandı.",
     "IN2": "Geriye tek bir fener kaldı.",
     "IN_SKIP": "Geçmek için dokun",
-    "PRIVACY": "Gizlilik",
+    "PRIVACY": "Gizlilik ve lisans",
     "PRIVACY_TEXT": "Bu oyun hiçbir kişisel veri toplamaz ve internete bağlanmaz. İlerlemen yalnızca bu cihazda saklanır; oyunu silersen kayıt da silinir.",
-    "VERSION": "Sürüm"
+    "VERSION": "Sürüm",
+    "MUSIC": "Müzik",
+    "SOUND": "Ses efektleri"
   },
   "en": {
     "WAVE": "Wave",
@@ -605,10 +603,6 @@
     "SIDE_DAILY": "Daily",
     "N_road_tower": "Road tower",
     "ND_road_tower": "You can now build beside the road too, and thin the horde before it reaches the wall.",
-    "SOUND_ON": "Sound: On",
-    "SOUND_OFF": "Sound: Off",
-    "MUSIC_ON": "Music: On",
-    "MUSIC_OFF": "Music: Off",
     "SHOP": "Shop",
     "SIDE_SHOP": "Shop",
     "SHOP_NOTE": "Test build: no real ads or payments",
@@ -641,8 +635,10 @@
     "IN1": "The old clay army has risen.",
     "IN2": "Only one lantern is left.",
     "IN_SKIP": "Tap to skip",
-    "PRIVACY": "Privacy",
+    "PRIVACY": "Privacy and licence",
     "PRIVACY_TEXT": "This game collects no personal data and never goes online. Your progress stays on this device only; deleting the game deletes it too.",
-    "VERSION": "Version"
+    "VERSION": "Version",
+    "MUSIC": "Music",
+    "SOUND": "Sound effects"
   }
 }

@@ -20,8 +20,8 @@ var last := 1           # haritada secili bolum
 var locale := ""
 var owned := {}         # {"no_ads": 1} tek seferlik satin almalar
 var ads := {}           # {"day": "2026-01-31", "ember": 2} bugun izlenen reklamlar
-var sound := true
-var music := true
+var sound := 0.8         # efekt seviyesi, 0-1; 0 = kapali
+var music := 0.8         # muzik seviyesi
 var fast := false       # sabit dusuk grafik kalitesi
 var enabled := true     # test botu kayda dokunmaz
 
@@ -48,8 +48,8 @@ func _read(path: String) -> bool:
 		hero = "warrior"
 	locale = str(d.get("locale", ""))
 	fast = bool(d.get("fast", false))
-	sound = bool(d.get("sound", true))
-	music = bool(d.get("music", true))
+	sound = _level(d.get("sound"))
+	music = _level(d.get("music"))
 	owned = {}
 	for k: String in _dict(d, "owned"):
 		owned[k] = 1
@@ -92,6 +92,13 @@ func _read(path: String) -> bool:
 		chests[k] = 1
 	last = clampi(int(d.get("last", unlocked())), 1, unlocked())
 	return true
+
+
+## Eski kayitlarda ses yalnizca acik/kapaliydi.
+func _level(v: Variant) -> float:
+	if v is bool:
+		return 0.8 if v else 0.0
+	return clampf(v, 0.0, 1.0) if v is float or v is int else 0.8
 
 
 func _dict(d: Dictionary, key: String) -> Dictionary:

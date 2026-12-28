@@ -1,6 +1,6 @@
 {
   "voices": 14,
-  "music_db": -13,
+  "music_db": -11,
   "list": {
     "tap": {"db": -10, "vary": 0.04},
     "open": {"db": -11},

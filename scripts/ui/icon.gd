@@ -146,6 +146,15 @@ static func paint(ci: CanvasItem, icon: String, c: Vector2, r: float, col := Col
 				ci.draw_line(c + Vector2(0, 0.05) * r, c + Vector2(q[0], q[1]) * r, col, w * 0.7, true)
 				_disc(ci, c + Vector2(q[0], q[1]) * r, r * 0.27, col)
 			_disc(ci, c + Vector2(0, 0.05) * r, r * 0.2, col)
+		"note":
+			for s: float in [-0.45, 0.55]:
+				_disc(ci, c + Vector2(s - 0.12, 0.6 if s < 0.0 else 0.45) * r, r * 0.27, col)
+				ci.draw_line(c + Vector2(s + 0.08, 0.6 if s < 0.0 else 0.45) * r, c + Vector2(s + 0.08, -0.65 if s < 0.0 else -0.8) * r, col, w * 0.8, true)
+			_poly(ci, c, r, col, [-0.46, -0.75, 0.72, -0.92, 0.72, -0.55, -0.46, -0.38])
+		"speaker":
+			_poly(ci, c, r, col, [-0.88, -0.28, -0.5, -0.28, 0.02, -0.72, 0.02, 0.72, -0.5, 0.28, -0.88, 0.28])
+			for q: float in [0.36, 0.72]:
+				ci.draw_arc(c + Vector2(0.1, 0) * r, r * q, -0.85, 0.85, 14, col, w * 0.8, true)
 		"gear":
 			for i in 4:
 				var d := Vector2.from_angle(i * PI / 4)

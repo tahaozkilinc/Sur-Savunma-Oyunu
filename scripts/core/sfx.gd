@@ -33,7 +33,7 @@ func _ready() -> void:
 
 
 func play(id: String, db := 0.0, pitch := 1.0) -> void:
-	if _mute or not SaveData.sound:
+	if _mute or SaveData.sound <= 0.0:
 		return
 	var c: Dictionary = _list[id]
 	var now := Time.get_ticks_msec()
@@ -53,14 +53,27 @@ func play(id: String, db := 0.0, pitch := 1.0) -> void:
 	_kept[free] = keep
 	var v := float(c.get("vary", 0.0))
 	free.stream = _streams[id]
-	free.volume_db = float(c["db"]) + db
+	free.volume_db = float(c["db"]) + db + gain(SaveData.sound)
 	free.pitch_scale = pitch * randf_range(1.0 - v, 1.0 + v)
 	free.play()
 
 
+## Ayar cubugundaki deger (0-1) -> desibel. 0.8 varsayilan karisimdir.
+func gain(v: float) -> float:
+	return linear_to_db(maxf(v * v, 0.0001) / 0.64)
+
+
+## Cubuk surulurken calan parcanin sesini aninda degistirir. want: calmasi gereken parca.
+func set_music(v: float, want: String) -> void:
+	SaveData.music = v
+	music(want)
+	if v > 0.0 and _music and _music.playing and not (_fade and _fade.is_running()):
+		_music.volume_db = _db + gain(v)
+
+
 ## Calan parca degisiyorsa yumusakca gecer; "" susturur.
 func music(id: String) -> void:
-	if _mute or not SaveData.music:
+	if _mute or SaveData.music <= 0.0:
 		id = ""
 	if id == _song or _music == null:
 		return
@@ -77,7 +90,7 @@ func music(id: String) -> void:
 		var s: AudioStreamOggVorbis = load("res://assets/audio/music_%s.ogg" % id)
 		s.loop = true
 		_music.stream = s
-		_music.volume_db = _db
+		_music.volume_db = _db + gain(SaveData.music)
 		_music.play())
 
 
