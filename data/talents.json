@@ -2,7 +2,7 @@
   "xp_base": 60, "xp_step": 40,
   "per_level": {"mul": {"tower_damage": 0.035, "wall_hp": 0.02}},
   "surplus": {"mul": {"damage": 0.02, "hp": 0.02, "tower_damage": 0.02}},
-  "xp_reward": {"per_kill": 0.4, "win": 40, "per_star": 10},
+  "xp_reward": {"per_kill": 0.14, "win": 40, "per_star": 10},
   "branches": [
     {"id": "hero", "color": "e8573f", "nodes": [
       {"id": "t_damage", "icon": "sword", "max": 3, "mul": {"damage": 0.06}},

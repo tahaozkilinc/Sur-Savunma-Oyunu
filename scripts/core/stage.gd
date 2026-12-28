@@ -49,7 +49,7 @@ static func make(p: Dictionary) -> Dictionary:
 	var lv := {
 		"mode": mode, "n": n, "region": region_of(n), "map": src["map"], "stars": data["stars"], "enemies": src["enemies"],
 		"hp": float(src["hp"]), "damage": 1.0 + float(data["damage_step"]) * (n - 1), "count": float(src.get("count", 1.0)),
-		"speed": 1.0, "scale": 1.0, "wall_hp": float(data["wall_hp"]) + float(data["wall_step"]) * (n - 1),
+		"speed": float(data["pace"]), "scale": 1.0, "wall_hp": float(data["wall_hp"]) + float(data["wall_step"]) * (n - 1),
 		"start_gold": int(data["start_gold"]), "total": int(src["waves"]), "boss": src["boss"], "rules": [],
 		"base": w,
 	}
@@ -119,7 +119,7 @@ static func wave(lv: Dictionary, i: int) -> Dictionary:
 		var boss: String = GameData.modes["bosses"]["list"][i]
 		hp *= 1.0 + 0.3 * i
 		groups.append({"enemy": boss, "path": "main", "count": 1, "interval": 1.0, "wait": 1.0})
-		groups.append({"enemy": _any(lv), "path": "main", "count": 10 + i * 4, "interval": 0.7, "wait": 3.0})
+		groups.append({"enemy": _any(lv), "path": "main", "count": 34 + i * 12, "interval": 0.22, "wait": 3.0})
 		return {"delay": 34.0 if i else 6.0, "hp": hp, "groups": groups}
 	var budget := float(b["base"]) * float(lv["count"])
 	if mode == "endless":
@@ -146,7 +146,7 @@ static func wave(lv: Dictionary, i: int) -> Dictionary:
 		for j in lanes:
 			var part := c / lanes + int(j < c % lanes)
 			groups.append({"enemy": id, "path": paths[(j + (i + k if lanes == 1 else 0)) % paths.size()], "count": part,
-				"interval": clampf(stream / maxf(part, 1), 0.28, 6.0), "wait": 0.4 * j + 1.5 * k})
+				"interval": clampf(stream / maxf(part, 1), 0.12, 6.0), "wait": 0.4 * j + 1.5 * k})
 		k += 1
 	var last := i == total - 1
 	if last or (mode == "endless" and i % 5 == 4):

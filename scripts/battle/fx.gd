@@ -4,6 +4,7 @@ extends Node3D
 
 const MAX_SHARDS := 260
 
+var world: World
 var shards: Array[Dictionary] = []
 var sparks: Array[Dictionary] = []
 var texts: Array[Dictionary] = []
@@ -25,7 +26,7 @@ var _beam_pool: InstPool
 
 ## Genisleyen isik halkasi.
 func wave(pos: Vector3, radius: float, col: Color) -> void:
-	_wave(Vector3(pos.x, 0.12, pos.z), 0.0, radius, 7.0, col, 0.0, 0.38)
+	_wave(Vector3(pos.x, 0.16, pos.z), 0.0, radius, 7.0, col, 0.0, 0.38)
 
 
 ## Kilic yayi; arc 2*PI'den buyukse tam donus.
@@ -63,11 +64,14 @@ func _tick_waves(dt: float) -> void:
 func _ready() -> void:
 	var q := PlaneMesh.new()
 	q.size = Vector2(2, 2)
+	q.subdivide_width = 7
+	q.subdivide_depth = 7   # halka yamaca yatar
 	for i in WAVES:
 		var m := MeshInstance3D.new()
 		m.mesh = q
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://shaders/wave.gdshader")
+		sm.set_shader_parameter("height_tex", world._h_tex)
 		m.material_override = sm
 		m.visible = false
 		add_child(m)
@@ -137,6 +141,7 @@ func burst(pos: Vector3, col: Color, n: int, power := 1.0) -> void:
 		var a := randf() * TAU
 		var s := randf_range(1.2, 3.6) * power
 		shards.append({
+			"g": pos.y - 0.4 + 0.08,
 			"p": pos + Vector3(randf_range(-0.2, 0.2), randf_range(0, 0.6), randf_range(-0.2, 0.2)),
 			"v": Vector3(cos(a) * s, randf_range(2.5, 5.5) * power, sin(a) * s),
 			"r": Vector3(randf() * TAU, randf() * TAU, 0), "w": randf_range(-12, 12),
@@ -164,8 +169,8 @@ func tick(dt: float) -> void:
 		var v: Vector3 = e["v"]
 		v.y -= 14.0 * dt
 		var p: Vector3 = e["p"] + v * dt
-		if p.y < 0.08:
-			p.y = 0.08
+		if p.y < float(e["g"]):
+			p.y = float(e["g"])
 			v = Vector3(v.x * 0.5, -v.y * 0.35, v.z * 0.5)
 		e["v"] = v
 		e["p"] = p

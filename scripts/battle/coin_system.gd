@@ -94,8 +94,9 @@ func tick(dt: float) -> void:
 				c.v.y -= 15.0 * dt
 				c.p += c.v * dt
 				c.r += Vector3(9, 7, 0) * dt
-				if c.p.y < 0.1:
-					c.p.y = 0.1
+				var g := b.world.height(c.p.x, c.p.z) + 0.1
+				if c.p.y < g:
+					c.p.y = g
 					if absf(c.v.y) < 2.0:
 						c.state = 1
 						_dirty = true
@@ -137,7 +138,7 @@ func tick(dt: float) -> void:
 		for c in list:
 			if c.state == 1:
 				_rest.add(Transform3D(Basis.from_euler(c.r), c.p))
-				_rest_blob.add(Transform3D(Basis.from_scale(Vector3(0.36, 1, 0.3)), Vector3(c.p.x - 0.09, 0.03, c.p.z - 0.05)))
+				_rest_blob.add(Transform3D(Basis.from_scale(Vector3(0.36, 1, 0.3)), Vector3(c.p.x - 0.09, 0.05, c.p.z - 0.05)))
 		_rest.end()
 		_rest_blob.end()
 	if removed:

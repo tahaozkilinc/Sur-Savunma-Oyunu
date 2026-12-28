@@ -35,13 +35,20 @@ Modelleri yeniden üretmek (Python 3.13 ve "pip install bpy==5.3.1" gerekir):
 Üçü de aynı biçimi kullanır: "add" değere eklenir, "mul" oranla çarpılır. Değer adları data/heroes.json içindedir.
 Simgeyi değiştirmek için assets/icons/AD.png koymak yeterlidir.
 
+## Kahraman kıyafetleri
+Kahraman seviye 1, 5, 10 ve 15'te kıyafet değiştirir (köylü, asker, şövalye, usta). Dördü de art/heroes.py içinde çizilir: ilki models/heroes, diğerleri models/gear/<ad>_t1..3.res olur (tools/import_gear.gd aktarır).
+Menüde shaders/toon_skin_hd.gdshader kumaş, deri, örgü zırh, ahşap ve metal dokusunu ekler; savaşta sade gölgeleyici çalışır.
+
+## Arazi
+data/levels.json yollarındaki üçüncü sayı yolun yüksekliğidir. scripts/battle/world.gd tepeleri buradan kurar.
+
 ## Ekipmanın görünüşü
 Parçalar art/gear.py içinde çizilir ve kahramanla aynı iskeleti kullanır. Eflatun (TRIM) kısımlar oyunda kademe rengini alır:
     python art/gear.py [warrior mage ranger]
     godot --headless --path . -s tools/import_gear.gd
 
 ## Ses
-Ses efektleri art/sounds.py ile üretilir. Müzikler art/music.py içinde bestelenir ve FluidR3 çalgı sesleriyle (MIT lisansı, assets/audio/LISANS.txt) kaydedilir; mido, numpy, fluidsynth, fluid-soundfont-gm ve ffmpeg gerekir. Bir sesi değiştirmek için assets/audio içindeki dosyayı aynı adla değiştirmek yeter. Ses düzeyleri data/sounds.json içindedir.
+Ses efektleri art/sounds.py ile üretilir. Müzikler art/music.py içinde bestelenir ve VCSL kütüphanesindeki gerçek çalgı kayıtlarıyla (CC0, assets/audio/LISANS.txt; VCSL değişkeni klasörü gösterir) kaydedilir; numpy, soundfile ve ffmpeg gerekir. Bir sesi değiştirmek için assets/audio içindeki dosyayı aynı adla değiştirmek yeter. Ses düzeyleri data/sounds.json içindedir.
 
 ## Reklam ve satın alma (yer tutucu)
 Gerçek reklam ya da ödeme YOKTUR. Pencereleri scripts/core/shop.gd açar; gerçek SDK bağlanırken yalnızca _ad_begin() ve _pay() değişir.
@@ -85,8 +92,8 @@ art/units.py 14 karakteri üretir; art/make_units.sh hepsini üretip oyuna aktar
 Bacak ve kol hareketi shaders/toon.gdshader içinde yapılır; uzuv bilgisi modelin UV'sindedir.
 
 ## Logo, giriş ve mağaza
-art/logo.py simgeyi (ios/icon.png) ve logoları (assets/ui) Blender Cycles ile çizer. FONT değişkeni kalın Baloo 2 dosyasını göstermelidir.
-scripts/ui/intro.gd açılış sahnesidir; oyun her açıldığında bir kez oynar, dokununca geçilir.
+art/logo.py simgeyi ve logonun katmanlarını Blender Cycles ile çizer; art/logo_join.py katmanları birleştirip assets/ui içine yazar. Yazı tipi Cinzel (art/cinzel-900.ttf, SIL OFL).
+scripts/ui/intro.gd yalnızca logonun oynadığı 2,5 saniyelik açılıştır; dokununca geçilir.
 ios/store mağaza metinlerini ve ekran görüntülerini tutar; görüntüleri tools/store_shots.sh üretir.
 ios/magaza.py App Store sayfasının boş alanlarını taslak olarak doldurur, incelemeye göndermez. ios/MAGAZA.txt içindeki sayı değişince .github/workflows/magaza.yml çalışır.
 docs/index.html gizlilik ve destek sayfasıdır.

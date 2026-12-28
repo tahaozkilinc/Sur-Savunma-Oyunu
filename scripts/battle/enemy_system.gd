@@ -41,7 +41,7 @@ class Enemy:
 	var gold := 0
 	var elite := false
 
-const CAP := 170
+const CAP := 230
 const COLS := 7
 const ROWS := 4
 const GAP := 0.95
@@ -125,10 +125,10 @@ func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> Enemy:
 		e.acts.append({"cfg": a, "t": float(a["every"]) * randf_range(0.5, 0.8)})
 	if e.cfg.has("heal"):
 		e.acts.append({"cfg": {"do": "heal", "every": e.cfg["heal_every"]}, "t": 1.5})
-	# Ikili sira halinde yuru.
-	e.lane = (0.52 if _spawned % 2 else -0.52) + randf_range(-0.1, 0.1)
-	if e.speed > 2.0:
-		e.lane *= 2.2   # hizlilar yolun kenarindan gecer
+	# Dort sira halinde, kalabalik yuru.
+	e.lane = [-0.95, 0.35, -0.35, 0.95][_spawned % 4] + randf_range(-0.12, 0.12)
+	if float(e.cfg["speed"]) > 2.0:
+		e.lane = signf(e.lane) * 1.2   # hizlilar yolun kenarindan gecer
 	if e.radius > 0.7 or e.cfg.has("heal"):
 		e.lane = 0.0
 	e.lane_now = e.lane
@@ -172,7 +172,9 @@ func _path(id: String) -> PackedVector3Array:
 		var l := c.get_baked_length()
 		var pts := PackedVector3Array()
 		for i in int(l / STEP) + 1:
-			pts.append(c.sample_baked(i * STEP, true))
+			var q := c.sample_baked(i * STEP, true)
+			q.y = b.world.height(q.x, q.z)
+			pts.append(q)
 		_paths[id] = pts
 	return _paths[id]
 
@@ -360,6 +362,8 @@ func _move(e: Enemy, dt: float) -> void:
 					return
 				b.wall.hurt(e.damage, e.pos.x)
 	if moving:
+		# Yokus: yukseklik yolun kendisinden gelir, ayrica hesap gerekmez.
+		e.pos.y = lerpf(e.pos.y, target.y, _turn_k)
 		var step := target - e.pos
 		step.y = 0
 		face = step

@@ -155,6 +155,15 @@ func buy(h: String, stat: String) -> bool:
 	return true
 
 
+## Tek dugmeyle gelisim: en geride kalan ozellik sirayla artar.
+func next_stat(h: String) -> String:
+	var best := ""
+	for k: String in GameData.heroes["upgrades"]["order"]:
+		if cost(h, k) >= 0 and (best == "" or level_of(h, k) < level_of(h, best)):
+			best = k
+	return best
+
+
 # ------------------------------------------------------------- degerler
 ## Degistirici listesi: [[{"add": {..}, "mul": {..}}, kat], ...]. Ekler once, carpanlar sonra.
 func apply(base: Dictionary, list: Array) -> Dictionary:

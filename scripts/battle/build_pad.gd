@@ -24,7 +24,7 @@ var _frame: Node3D
 
 func _ready() -> void:
 	type = cfg["type"]
-	position = Vector3(cfg["x"], 0, cfg["z"])
+	position = Vector3(cfg["x"], b.world.height(cfg["x"], cfg["z"]), cfg["z"])
 	_frame = Node3D.new()
 	add_child(_frame)
 	_quad(_frame, Vector2(HALF * 2, HALF * 2), Vector3(0, 0.07, 0), Color(0.1, 0.3, 0.16, 0.55))

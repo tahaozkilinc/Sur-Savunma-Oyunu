@@ -4,8 +4,8 @@ from PIL import Image, ImageDraw, ImageFont
 T = sys.argv[1]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ios", "store")
 W, H = 1290, 2796
-TEXT = {"tr": ["Suru tek parmakla\nsavun", "Dev patronlara\nkafa tut", "Üç kahraman,\nüç dövüş tarzı", "Kulelerini kur,\ndalgaya dayan", "30 bölüm,\nüç bölge"],
-        "en": ["Hold the wall\nwith one thumb", "Stand up to\ngiant bosses", "Three heroes,\nthree fighting styles", "Build towers,\noutlast the wave", "30 stages,\nthree regions"]}
+TEXT = {"tr": ["Suru tek parmakla\nsavun", "Dev patronlara\nkafa tut", "Kahramanını\nbüyüt", "Kulelerini kur,\ndalgaya dayan", "30 bölüm,\nüç bölge"],
+        "en": ["Hold the wall\nwith one thumb", "Stand up to\ngiant bosses", "Grow your\nhero", "Build towers,\noutlast the wave", "30 stages,\nthree regions"]}
 COL = [("ffb12e", "e8542f"), ("e8542f", "8e1f3a"), ("4b86cf", "2b3f9a"), ("6fc7ea", "3a6fc4"), ("5cb866", "1f6b4a")]
 rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 INK = (47, 32, 53)

@@ -1,10 +1,16 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 // Yere yatik efekt: genisleyen halka ya da kilic yayi.
+#include "res://shaders/terrain.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.0, 0.85, 0.45, 1.0);
 uniform float t = 0.0;
 uniform float arc = 6.4;      // radyan; tam daire icin > 2*PI
 uniform float slash = 0.0;    // 1: kilic yayi, 0: halka
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (slash < 0.5) { w.y += ground_y(w.xz); }
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
+}
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(p);

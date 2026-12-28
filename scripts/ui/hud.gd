@@ -23,6 +23,14 @@ var special: SpecialButton
 var _xp: XpBar
 var _picking := false
 var _boss: BossBar
+var _count: Label          # kirilan asker sayaci
+var _count_bump := 0.0
+var _streak: Label         # "50 KIRILDI!"
+var _streak_t := 9.0
+var _run := 0              # ara vermeden kirilan asker
+var _run_gap := 0.0
+
+const STREAKS := [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500]
 
 
 func _ready() -> void:
@@ -73,10 +81,25 @@ func _ready() -> void:
 	_boss.position = Vector2(-330, top + 128)
 	_boss.visible = false
 	_root.add_child(_boss)
+	var skull := Icon.make("skull", 52)
+	skull.position = Vector2(34, top + 116)
+	skull.size = Vector2(52, 52)
+	_root.add_child(skull)
+	_count = label("0", 50)
+	_count.position = Vector2(96, top + 106)
+	_count.pivot_offset = Vector2(0, 36)
+	_root.add_child(_count)
+	_streak = label("", 78)
+	_streak.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_streak.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_streak.position.y = top + 210
+	_streak.modulate.a = 0.0
+	_streak.visible = false
+	_root.add_child(_streak)
 	special = SpecialButton.new()
 	_root.add_child(special)
 	_fps = label("", 34)
-	_fps.position = Vector2(32, top + 128)
+	_fps.position = Vector2(32, top + 176)
 	_root.add_child(_fps)
 
 
@@ -133,6 +156,32 @@ func gold_bump() -> void:
 	_bump = 1.0
 
 
+## Asker kirildi: sayac ziplar, seri uzadikca buyuk yazi cikar.
+func killed() -> void:
+	_count_bump = 1.0
+	_run = _run + 1 if _run_gap < 1.4 else 1
+	_run_gap = 0.0
+	if _run in STREAKS:
+		var k := STREAKS.find(_run)
+		_streak.text = "%d %s" % [_run, tr("STREAK")]
+		_streak.add_theme_color_override("font_color", Color("fff3d2").lerp(Color("ff8a2b"), minf(k / 5.0, 1.0)))
+		_streak_t = 0.0
+		Sfx.play("merge", -4.0, 0.85 + 0.06 * minf(k, 6))
+
+
+func _tick_kills(dt: float) -> void:
+	_run_gap += dt
+	_count.text = str(b.kills)
+	_count_bump = maxf(_count_bump - dt * 6.0, 0.0)
+	_count.scale = Vector2.ONE * (1.0 + 0.22 * _count_bump)
+	_streak.visible = _streak_t < 1.3
+	if _streak.visible:
+		_streak_t += dt
+		_streak.pivot_offset = _streak.size * 0.5
+		_streak.scale = Vector2.ONE * (1.0 + 0.9 * pow(maxf(1.0 - _streak_t / 0.18, 0.0), 2.0))
+		_streak.modulate.a = clampf((1.3 - _streak_t) * 3.0, 0.0, 1.0)
+
+
 func hurt_flash() -> void:
 	_hurt = 1.0
 
@@ -145,6 +194,7 @@ func wave_started() -> void:
 
 
 func tick(dt: float) -> void:
+	_tick_kills(dt)
 	if b.gold != _shown:
 		_shown = b.gold
 		_gold.text = str(b.gold)

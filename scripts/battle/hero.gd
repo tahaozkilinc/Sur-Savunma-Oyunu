@@ -28,6 +28,7 @@ var _safe := 0.0
 var _flash := 0.0
 var _flash_set := -1.0
 var _dust := 0.0
+var _floor := 0.0
 var _busy := 0.0             # ozel guc animasyonu surerken
 var _pending: Array[Dictionary] = []   # {t, f}: animasyonun vurus anina ertelenen isler
 var _vel := Vector3.ZERO
@@ -46,7 +47,7 @@ func _ready() -> void:
 	_model = HeroModel.create(cfg["model"], true)
 	_model.scale = Vector3.ONE * 0.92
 	add_child(_model)
-	_model.dress(SaveData.equip)
+	_model.dress(SaveData.equip, SaveData.hero_level(id))
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	var r := float(stats["range"])
@@ -206,7 +207,8 @@ func tick(dt: float) -> void:
 	position.z = clampf(position.z, BOUNDS.position.y, BOUNDS.end.y)
 	# Surun ustunden otomatik ziplama: oyuncu kapi aramak zorunda kalmaz.
 	var near := clampf(1.0 - absf(position.z) / 1.5, 0.0, 1.0)
-	position.y = 0.0 if b.wall.broken else smoothstep(0.0, 1.0, near) * 2.0
+	_floor = b.world.height(position.x, position.z)
+	position.y = _floor if b.wall.broken else maxf(_floor, smoothstep(0.0, 1.0, near) * 2.0)
 	if not b.over:
 		_fight()
 	_animate(dt)
@@ -299,7 +301,7 @@ func _volley(kind: String, from: Vector3, reach: float, dmg: float, speed: float
 func _slash(dir: float, dmg: float) -> void:
 	var r := float(stats["range"])
 	var arc := deg_to_rad(float(stats["arc"]))
-	b.fx.slash(position + Vector3.UP * 0.9, dir, r + 0.35, arc, _model.glow.lightened(0.45))
+	b.fx.slash(position + Vector3.UP * 0.9, dir, r + 0.35, arc, Color("fff1d0"))
 	var hit: Array[EnemySystem.Enemy] = []
 	for e in b.enemies.within(position, r + 0.35):
 		if absf(angle_difference(dir, atan2(e.pos.x - position.x, e.pos.z - position.z))) <= arc * 0.5:
@@ -332,7 +334,7 @@ func _special() -> bool:
 			_busy = 0.75
 			for i in 3:
 				_later(0.18 + i * 0.18, func() -> void:
-					b.fx.slash(position + Vector3.UP * 0.8, 0.0, r, 7.0, Color("9fd0ff"))
+					b.fx.slash(position + Vector3.UP * 0.8, 0.0, r, 7.0, Color("fff1d0"))
 					b.world.shake(0.15)
 					for e in b.enemies.within(position, r):
 						b.enemies.hurt(e, dmg / 2.0, position, false, true)
@@ -380,11 +382,7 @@ func _animate(dt: float) -> void:
 	_model.rotation.y = lerp_angle(_model.rotation.y, _yaw, 1.0 - exp(-14.0 * dt))
 	_model.set_run(sp / 4.0, dt)
 	b.world.blob(position, 0.54)
-	match id:
-		"mage": b.world.glow(_model.tip("propR", 1.0), 0.85, _model.glow if SaveData.equip.has("weapon") else Color(0.35, 0.8, 1.0))
-		"warrior": b.world.glow(_model.tip("propR", 0.2), 0.6, _model.glow)
-		"ranger": b.world.glow(_model.tip("propL", 0.0), 0.55, _model.glow)
-	if position.y < 0.05:
+	if position.y < _floor + 0.05:
 		_dust += dt * sp * 1.1
 	if _dust > 1.0:
 		_dust = 0.0

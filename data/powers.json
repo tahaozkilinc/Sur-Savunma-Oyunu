@@ -1,5 +1,5 @@
 {
-  "xp_base": 10, "xp_step": 7, "choices": 3,
+  "xp_base": 18, "xp_step": 14, "choices": 3,
   "list": {
     "damage":  {"icon": "sword", "max": 5, "weight": 10, "mul": {"damage": 0.20}},
     "haste":   {"icon": "bolt", "max": 5, "weight": 10, "mul": {"attack_speed": 0.15}},

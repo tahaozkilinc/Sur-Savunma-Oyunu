@@ -17,7 +17,9 @@ func _run() -> void:
 		var save := root.get_node("SaveData")
 		save.enabled = false
 		save.pretend(16)
-		save.hero = "ranger"
+		save.hero = "warrior"
+		save.equip = {}
+		save.upgrades["warrior"] = {"hp": 4, "damage": 4, "speed": 4, "pickup_radius": 4}
 		save.last = 14
 		change_scene_to_file("res://scenes/menu.tscn")
 		for i in 6:

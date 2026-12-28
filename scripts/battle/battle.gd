@@ -72,6 +72,7 @@ func _ready() -> void:
 	world.setup(self)
 	add_child(world)
 	fx = Fx.new()
+	fx.world = world
 	add_child(fx)
 	wall = Wall.new()
 	wall.b = self
@@ -329,6 +330,7 @@ func xp_need() -> int:
 
 func on_kill(e: EnemySystem.Enemy) -> void:
 	kills += 1
+	hud.killed()
 	hero.on_kill()
 	if e.cfg.get("boss", false):
 		var it := SaveData.roll_item()

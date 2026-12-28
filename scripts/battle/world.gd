@@ -7,6 +7,9 @@ const PITCH := 0.92
 const DIST := 34.0
 const FOV := 36.0
 const EXTENT := 76.0
+const GRID := 77             # arazi yuksekligi: 1 m aralikli dugumler
+const GX := -38.0
+const GZ := -30.0
 const SOLID := {"lantern_tower": 2.0, "cottage_1": 1.7, "cottage_2": 1.7, "well": 0.9, "hay": 0.7, "barrel": 0.55, "lamp_post": 0.15}
 const CENTER := Vector2(0, 8)
 
@@ -27,6 +30,9 @@ var curves := {}
 var solids: Array[Vector3] = []   # x, z, yaricap: kahraman iclerine giremez
 var look: Dictionary
 var _warns: InstPool
+var _h := PackedFloat32Array()
+var _h_tex: Texture2D
+var _seed := 21
 var _trauma := 0.0
 var _focus := Vector3.ZERO
 var _t := 0.0
@@ -35,6 +41,8 @@ var _t := 0.0
 func setup(battle: Battle) -> void:
 	b = battle
 	look = GameData.levels["regions"][b.level["region"]]
+	_seed = 21 + int(b.level["n"])
+	_terrain()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(look["sky"])
@@ -60,21 +68,19 @@ func setup(battle: Battle) -> void:
 	var i := 0
 	for id: String in b.level["paths"]:
 		var pts: Array = b.level["paths"][id]
-		curves[id] = _curve(pts)
 		_ribbon(_curve(pts + [[0, 0.0], [-0.3, -5], [-2.5, -9.5], [-3.4, -14.8]]), 3.8, 0.1 + i * 0.05, rm)
 		i += 1
 	# Koy meydani ve evlere giden patika.
 	_ribbon(_curve([[-8.5, -11.6], [-3, -11.8], [3.6, -10.4], [5.4, -12.2]]), 2.6, 0.3, rm)
 	_scenery()
 	var plane := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2.ONE * 130.0
-	plane.mesh = pm
+	plane.mesh = _ground_mesh()
 	var gm := _shader_mat("ground")
 	gm.set_shader_parameter("base_tex", _bake_vp.get_texture())
 	gm.set_shader_parameter("shadow_tex", _mask_vp.get_texture())
 	gm.set_shader_parameter("center", CENTER)
 	gm.set_shader_parameter("extent", EXTENT)
+	gm.set_shader_parameter("rock", _v3(look["rock"]))
 	plane.material_override = gm
 	add_child(plane)
 	_freeze_ground(gm)
@@ -97,6 +103,8 @@ static func _v3(hex: String) -> Vector3:
 func _shader_mat(id: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % id)
+	if id in ["blob", "warn", "bake_shadow"]:
+		m.set_shader_parameter("height_tex", _h_tex)
 	if id in ["ground", "bake_grass", "bake_road"]:
 		m.set_shader_parameter("noise_tex", _noise_tex)
 	return m
@@ -177,12 +185,12 @@ func refresh_shadows() -> void:
 
 ## Hareketli birimlerin yumusak golgesi; her karede yeniden eklenir.
 func blob(p: Vector3, r: float) -> void:
-	_blobs.add(Transform3D(_blob_basis.scaled_local(Vector3(r * 1.35, 1, r)), Vector3(p.x - r * 0.5, 0.04, p.z + r * 0.16)))
+	_blobs.add(Transform3D(_blob_basis.scaled_local(Vector3(r * 1.35, 1, r)), Vector3(p.x - r * 0.5, 0.07, p.z + r * 0.16)))
 
 
 ## Patron darbesinden once yerde beliren halka.
 func warn(p: Vector3, r: float) -> void:
-	_warns.add(Transform3D(Basis.from_scale(Vector3(r, 1, r)), p + Vector3.UP * 0.1))
+	_warns.add(Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(p.x, 0.14, p.z)))
 
 
 const WARM := Color(1.0, 0.78, 0.35)
@@ -210,6 +218,112 @@ func _noise() -> Texture2D:
 	var img := n.get_seamless_image(256, 256)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+## Araziyi yolun yuksekliklerinden kurar: yol cevresi yolu izler, uzaklasinca tepeler baslar,
+## surun onu ve koy duz kalir, kule alanlari duzlenir.
+func _terrain() -> void:
+	var sx := PackedFloat32Array()
+	var sz := PackedFloat32Array()
+	var sy := PackedFloat32Array()
+	for id: String in b.level["paths"]:
+		var pts: Array = b.level["paths"][id]
+		var c := _curve(pts)
+		curves[id] = c
+		var marks: Array[float] = []
+		for p: Array in pts:
+			marks.append(c.get_closest_offset(Vector3(p[0], 0, p[1])))
+		marks[pts.size() - 1] = c.get_baked_length()
+		var k := 0
+		var l := c.get_baked_length()
+		var n := int(l / 1.4)
+		for i in n + 1:
+			var d := l * i / n
+			while k < pts.size() - 2 and d > marks[k + 1]:
+				k += 1
+			var t := smoothstep(0.0, 1.0, clampf((d - marks[k]) / maxf(marks[k + 1] - marks[k], 0.1), 0.0, 1.0))
+			var q := c.sample_baked(d)
+			sx.append(q.x)
+			sz.append(q.z)
+			sy.append(lerpf(_lift(pts[k]), _lift(pts[k + 1]), t))
+	var hill := FastNoiseLite.new()
+	hill.seed = _seed
+	hill.frequency = 0.055
+	hill.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_h.resize(GRID * GRID)
+	for iz in GRID:
+		var z := GZ + iz
+		var free := smoothstep(3.2, 7.0, z)
+		if free <= 0.0:
+			continue
+		for ix in GRID:
+			var x := GX + ix
+			var sum := 0.0
+			var ws := 0.0
+			var near := INF
+			for i in sx.size():
+				var dx := x - sx[i]
+				var dz := z - sz[i]
+				var d2 := dx * dx + dz * dz
+				near = minf(near, d2)
+				var w := 1.0 / (d2 * d2 * d2 + 1.0)   # yakindaki yol baskin: aralarda dik yamac olusur
+				ws += w
+				sum += w * sy[i]
+			var wild := smoothstep(3.6, 13.0, sqrt(near)) * (hill.get_noise_2d(x, z) * 0.5 + 0.5) * 5.0
+			_h[iz * GRID + ix] = (sum / ws + wild) * free
+	for p: Dictionary in b.level["pads"]:
+		if float(p["z"]) > 3.0:
+			var flat := height(p["x"], p["z"])
+			_flatten(p["x"], p["z"], flat)
+			_flatten(float(p["x"]) + float(p.get("upgrade_dx", 0.0)), p["z"], flat)
+	var img := Image.create_empty(GRID, GRID, false, Image.FORMAT_RH)
+	for iz in GRID:
+		for ix in GRID:
+			img.set_pixel(ix, iz, Color(_h[iz * GRID + ix], 0, 0))
+	_h_tex = ImageTexture.create_from_image(img)
+
+
+static func _lift(p: Array) -> float:
+	return float(p[2]) * 1.75 if p.size() > 2 else 0.0
+
+
+func _flatten(x: float, z: float, to: float) -> void:
+	for iz in range(int(z - GZ) - 3, int(z - GZ) + 5):
+		for ix in range(int(x - GX) - 3, int(x - GX) + 5):
+			var d := Vector2(GX + ix - x, GZ + iz - z).length()
+			var i := iz * GRID + ix
+			_h[i] = lerpf(to, _h[i], smoothstep(1.6, 3.2, d))
+
+
+## Zeminin o noktadaki yuksekligi.
+func height(x: float, z: float) -> float:
+	var fx := clampf(x - GX, 0.0, GRID - 1.001)
+	var fz := clampf(z - GZ, 0.0, GRID - 1.001)
+	var i := int(fz) * GRID + int(fx)
+	var u := fx - int(fx)
+	var a := _h[i] + (_h[i + 1] - _h[i]) * u
+	return a + (_h[i + GRID] + (_h[i + GRID + 1] - _h[i + GRID]) * u - a) * (fz - int(fz))
+
+
+func _ground_mesh() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in GRID:
+		for ix in GRID:
+			var x := GX + ix
+			var z := GZ + iz
+			var h := _h[iz * GRID + ix]
+			var nx := height(x - 1.0, z) - height(x + 1.0, z)
+			var nz := height(x, z - 1.0) - height(x, z + 1.0)
+			st.set_normal(Vector3(nx, 2.0, nz).normalized())
+			# Kenar dugumleri ufka uzatilir.
+			st.add_vertex(Vector3(x * (1.9 if ix % (GRID - 1) == 0 else 1.0), h, z + (-30.0 if iz == 0 else (30.0 if iz == GRID - 1 else 0.0))))
+	for iz in GRID - 1:
+		for ix in GRID - 1:
+			var i := iz * GRID + ix
+			for k: int in [i, i + 1, i + GRID, i + 1, i + GRID + 1, i + GRID]:
+				st.add_index(k)
+	return st.commit()
 
 
 func _curve(pts: Array) -> Curve3D:
@@ -257,6 +371,7 @@ func _place(id: String, x: float, z: float, yaw := 0.0, sc := 1.0, ao := 0.0) ->
 
 ## Sabit modeli bulundugu bolgenin tek parca mesh'ine ekler (az cizim cagrisi).
 func _static(id: String, xf: Transform3D) -> void:
+	xf.origin.y += height(xf.origin.x, xf.origin.z)
 	if not _mesh_cache.has(id):
 		_mesh_cache[id] = GameData.model_mesh(id)
 	var leafy := id.begins_with("tree") or id in ["grass", "flower_1", "flower_2", "bush"]
@@ -329,7 +444,7 @@ func _scenery() -> void:
 	# Isikli noktalar: x, y, z, yaricap.
 	_lamps = [Vector4(-3.5, 5.4, -15.5, 3.4), Vector4(-1.75, 2.6, 0, 1.0), Vector4(1.75, 2.6, 0, 1.0), Vector4(1.05, 1.2, -8.0, 0.9), Vector4(-4.2, 1.2, -7.0, 0.9)]
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
+	rng.seed = _seed
 	for x: float in [-27.0, -11.0, 6.0, 23.0]:
 		_place("cliff", x, -27.0 + rng.randf_range(-1, 1), 0, 1.0)
 	_place("cliff", 27, -12, -80)
@@ -392,7 +507,7 @@ func _want_focus() -> Vector3:
 	# Suru hep kadrajda tutmak icin kamera kahramani tam takip etmez.
 	# Kahraman ekranin ortasinin biraz ustunde durur: basparmak onu ortmez.
 	var lead := screen_dir(b.hero.move) * 1.7
-	return Vector3(clampf(p.x * 0.8 + lead.x, -8.6, 8.6), 0, clampf(p.z * 0.82 + 1.9 + lead.z, -5.5, 20.5))
+	return Vector3(clampf(p.x * 0.8 + lead.x, -8.6, 8.6), height(p.x, p.z) * 0.8, clampf(p.z * 0.82 + 1.9 + lead.z, -5.5, 20.5))
 
 
 func snap_camera() -> void:

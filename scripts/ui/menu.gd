@@ -13,12 +13,15 @@ var _heroes: Array[HeroModel] = []
 var _cam: Camera3D
 var _cam_x := 0.0
 var _band := Vector2(0.2, 0.6)
+var _boost := 0.0      # gelistirme aninda kahraman ziplar, kivilcimlar cogalir
+var _grown := ""
 var _sky: ShaderMaterial
 var _embers: InstPool
 var _drag := false
 var _drag_from := Vector2.ZERO
 var _t := 0.0
 var _root: Control
+var mark: TextureRect  # ana ekrandaki logo
 var ui: CanvasLayer    # giris sahnesi oynarken gizlenir
 var _top: Control
 var _page: Control
@@ -235,7 +238,7 @@ func _process(dt: float) -> void:
 	var e := 1.0 - exp(-9.0 * dt)
 	_cam_x = lerpf(_cam_x, _index * SPACING, e)
 	_band = _band.lerp(_want_band(), e)
-	var span := (4.5 if tab == "home" else 4.0) / (_band.y - _band.x)
+	var span := (3.9 if tab == "home" else 3.3) / (_band.y - _band.x)
 	_cam.rotation = Vector3(-0.17, 0, 0)
 	_cam.position = Vector3(_cam_x, 1.3, 0) + _cam.basis.z * span / (2.0 * tan(deg_to_rad(20.0))) - _cam.basis.y * (0.5 - (_band.x + _band.y) * 0.5) * span
 	for i in _heroes.size():
@@ -245,9 +248,13 @@ func _process(dt: float) -> void:
 			_heroes[i].process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
 		if not on:
 			continue
-		_heroes[i].dress(_outfit())
+		_heroes[i].dress(_outfit(), SaveData.hero_level(_order[i]))
 		_heroes[i].set_run(0.0, dt)
-		_heroes[i].rotation.y = -0.25 + sin(_t * 0.6) * 0.18
+		var pop := _boost if i == _index else 0.0
+		_heroes[i].rotation.y = -0.25 + sin(_t * 0.6) * 0.18 + (smoothstep(0.0, 1.0, pop) * TAU if pop > 0.0 else 0.0)
+		_heroes[i].scale = Vector3.ONE * (1.0 + 0.16 * sin(minf(pop * 1.0, 1.0) * PI))
+		_heroes[i].mat.set_shader_parameter("flash", pop * pop * 0.5)
+	_boost = maxf(_boost - dt * 1.5, 0.0)
 	var col := Color(GameData.heroes[_order[_index]]["color"])
 	if col != _tint:
 		_tint = col
@@ -256,7 +263,7 @@ func _process(dt: float) -> void:
 	for i in 26:
 		var f := fmod(_t * (0.1 + 0.05 * fmod(i * 0.37, 1.0)) + i * 0.619, 1.0)
 		var p := Vector3(_cam_x + sin(i * 2.4) * 3.2 + sin(_t + i) * 0.3, -0.5 + f * 5.5, cos(i * 1.7) * 1.8 - 0.6)
-		var n := _embers.add(Transform3D(Basis.from_scale(Vector3.ONE * 0.13 * sin(f * PI) + Vector3.ONE * 0.001), p))
+		var n := _embers.add(Transform3D(Basis.from_scale(Vector3.ONE * (0.13 + 0.3 * _boost) * sin(f * PI) + Vector3.ONE * 0.001), p))
 		_embers.multimesh.set_instance_color(n, _spark if i % 3 else col.lightened(0.3))
 	_embers.end()
 
@@ -509,6 +516,8 @@ func _home() -> void:
 	var id: String = _order[_index]
 	var col := Color(GameData.heroes[id]["color"])
 	var logo := Intro.logo()
+	mark = logo
+	logo.visible = not Intro.on
 	var lr := Intro.logo_rect(_root.size, _safe().x)
 	logo.position = lr.position
 	logo.size = lr.size
@@ -931,6 +940,9 @@ func _sheet(h: float) -> VBoxContainer:
 	_host.add_child(p)
 	_page = p
 	_sheet_top = vh + p.offset_top
+	# Satir kaydiran yazilar ilk olcumde cok uzun cikar; panel sonra kendiliginden kisalmaz.
+	var fit := func() -> void: p.size.y = h
+	p.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
@@ -939,7 +951,7 @@ func _sheet(h: float) -> VBoxContainer:
 
 func _hero_page() -> void:
 	var id: String = _order[_index]
-	var v := _sheet(960)
+	var v := _sheet(1000)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 14)
 	v.add_child(tabs)
@@ -949,73 +961,108 @@ func _hero_page() -> void:
 		t.pressed.connect(select.bind(i), CONNECT_DEFERRED)
 		tabs.add_child(t)
 	var lv := SaveData.hero_level(id)
-	var head := HBoxContainer.new()
+	var tier := HeroModel.tier(lv)
+	var col := Color(GameData.heroes[id]["color"])
+	var head := UiKit.text("%s %d" % [tr("LEVEL"), lv], 64)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
-	head.add_child(UiKit.wrap(UiKit.text("%s %d" % [tr("LEVEL"), lv], 46)))
-	var ds := UiKit.wrap(UiKit.text(tr(id + "_DESC"), 34, Color("6b5346")))
-	ds.custom_minimum_size.y = 100
-	v.add_child(ds)
-	var sp := HBoxContainer.new()
-	sp.add_theme_constant_override("separation", 18)
-	sp.add_child(UiKit.badge({"warrior": "sword", "mage": "star", "ranger": "bow"}[id], 84, Color(GameData.heroes[id]["color"])))
-	var sl := UiKit.wrap(UiKit.text(tr(id + "_SP"), 34, Color("3a4f98")))
-	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sp.add_child(sl)
-	sp.custom_minimum_size.y = 96
-	v.add_child(sp)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	v.add_child(grid)
-	var s := SaveData.stats(id)
-	for k: String in GameData.heroes["upgrades"]["order"]:
-		var cost := SaveData.cost(id, k)
-		var can := cost >= 0 and SaveData.ember >= cost
-		var bt := UiKit.button("", UiKit.SAND, 40, Vector2(0, 178))
-		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(bt)
-		var row := HBoxContainer.new()
-		row.set_anchors_preset(Control.PRESET_FULL_RECT)
-		row.offset_left = 20
-		row.offset_right = -20
-		row.offset_bottom = -8
-		row.add_theme_constant_override("separation", 16)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bt.add_child(row)
-		row.add_child(UiKit.badge({"hp": "heart", "damage": "sword", "speed": "boot", "pickup_radius": "magnet"}[k], 92,
-			{"hp": Color("e8573f"), "damage": Color("f08a2c"), "speed": Color("3f9fe0"), "pickup_radius": Color("9a5cf0")}[k]))
-		var tx := VBoxContainer.new()
-		tx.alignment = BoxContainer.ALIGNMENT_CENTER
-		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tx.add_theme_constant_override("separation", 2)
-		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(tx)
-		tx.add_child(UiKit.text("%s %s" % [tr("UP_" + k), "%.1f" % float(s[k]) if k in ["speed", "pickup_radius"] else str(roundi(float(s[k])))], 36))
-		tx.add_child(UiKit.Pips.new(int(GameData.heroes["upgrades"]["max"]), SaveData.level_of(id, k)))
-		var cr := HBoxContainer.new()
-		cr.alignment = BoxContainer.ALIGNMENT_CENTER
-		cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tx.add_child(cr)
-		if cost >= 0:
-			var ic := Hud.EmberIcon.new()
-			ic.custom_minimum_size = Vector2(44, 44)
-			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			cr.add_child(ic)
-		cr.add_child(UiKit.text(tr("MAX") if cost < 0 else str(cost), 40, Color("2f8a45") if can else Color("a8988a")))
-		bt.pressed.connect(func() -> void:
-			if SaveData.buy(id, k):
-				_heroes[_index].attack()
-				rebuild(), CONNECT_DEFERRED)
+	# Yol: dort kiyafet. Siradakine ne kadar kaldigi cubukta gorunur.
+	var road := OutfitRoad.new()
+	road.level = lv
+	road.color = col
+	road.custom_minimum_size.y = 118
+	v.add_child(road)
 	var next := tr("ALL_MASTERY")
 	for m: Dictionary in GameData.heroes[id]["mastery"]:
 		if lv < int(m["level"]):
-			next = "%s (%s %d): %s" % [tr("NEXT"), tr("LEVEL"), int(m["level"]), tr("%s_M%d" % [id, int(m["level"])])]
+			next = "%s %d: %s" % [tr("LEVEL"), int(m["level"]), tr("NEW_LOOK") + " + " + tr("%s_M%d" % [id, int(m["level"])])]
 			break
 	var nl := UiKit.wrap(UiKit.text(next, 32, Color("2f8a45")), true)
-	nl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nl.custom_minimum_size.y = 84
 	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(nl)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	v.add_child(row)
+	var s := SaveData.stats(id)
+	var stat := SaveData.next_stat(id)
+	for k: String in GameData.heroes["upgrades"]["order"]:
+		var c := UiKit.card(Color("ffe39a") if k == stat else UiKit.SAND, 28, 6)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(c)
+		var cv := VBoxContainer.new()
+		cv.alignment = BoxContainer.ALIGNMENT_CENTER
+		c.add_child(cv)
+		var bg := UiKit.badge({"hp": "heart", "damage": "sword", "speed": "boot", "pickup_radius": "magnet"}[k], 92,
+			{"hp": Color("e8573f"), "damage": Color("f08a2c"), "speed": Color("3f9fe0"), "pickup_radius": Color("9a5cf0")}[k])
+		bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cv.add_child(bg)
+		for line: Array in [[tr("UP_" + k), 28, Color("6b5346")], ["%.1f" % float(s[k]) if k in ["speed", "pickup_radius"] else str(roundi(float(s[k]))), 44, UiKit.INK]]:
+			var l := UiKit.text(line[0], line[1], line[2])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cv.add_child(l)
+		if k == _grown:
+			bg.pivot_offset = Vector2(46, 46)
+			bg.scale = Vector2.ONE * 1.5
+			bg.create_tween().tween_property(bg, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_grown = ""
+	var cost := SaveData.cost(id, stat) if stat else -1
+	var can := cost >= 0 and SaveData.ember >= cost
+	var bt := UiKit.button("", UiKit.GREEN if can else Color("a99c88"), 40, Vector2(0, 190))
+	bt.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(bt)
+	var bv := HBoxContainer.new()
+	bv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bv.offset_bottom = -12
+	bv.alignment = BoxContainer.ALIGNMENT_CENTER
+	bv.add_theme_constant_override("separation", 22)
+	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bt.add_child(bv)
+	bv.add_child(UiKit.text(tr("GROW") if cost >= 0 else tr("MAX"), 68, Color.WHITE, 16))
+	if cost >= 0:
+		var ic := Hud.EmberIcon.new()
+		ic.custom_minimum_size = Vector2(76, 76)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bv.add_child(ic)
+		bv.add_child(UiKit.text(str(cost), 68, Color.WHITE if can else Color("ffd0c4"), 16))
+	bt.pressed.connect(func() -> void:
+		if stat == "" or not SaveData.buy(id, stat):
+			return
+		_grown = stat
+		var up := HeroModel.tier(SaveData.hero_level(id)) > tier
+		_heroes[_index].special()
+		_boost = 1.0 if up else 0.55
+		Sfx.play("merge" if up else "upgrade")
+		rebuild(), CONNECT_DEFERRED)
+
+
+## Dort kiyafetli gelisim yolu.
+class OutfitRoad extends Control:
+	var level := 1
+	var color := Color.WHITE
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var marks: Array[int] = [1, 5, 10, 15]
+		resized.connect(func() -> void:
+			for c in get_children():
+				c.queue_free()
+			for i in 4:
+				var on := level >= marks[i]
+				var b := UiKit.badge("helm" if on else "lock", 100, color if on else Color("b9ab95"))
+				b.position = Vector2(_x(i) - 50, 8)
+				add_child(b)
+			queue_redraw())
+
+	func _x(i: float) -> float:
+		return 60.0 + (size.x - 120.0) * i / 3.0
+
+	func _draw() -> void:
+		var f := (level - 1) / 4.0 if level < 5 else 1.0 + (level - 5) / 5.0
+		draw_line(Vector2(_x(0), 58), Vector2(_x(3), 58), UiKit.INK, 34)
+		draw_line(Vector2(_x(0), 58), Vector2(_x(3), 58), Color("d9cbb0"), 22)
+		draw_line(Vector2(_x(0), 58), Vector2(_x(minf(f, 3.0)), 58), Color("ffc53d"), 22)
 
 
 func _item_color(key: String) -> Color:

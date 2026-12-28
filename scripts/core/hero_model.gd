@@ -17,11 +17,10 @@ var _rows := PackedVector4Array()
 const PROP := {"warrior": "propR", "mage": "propR", "ranger": "propL"}
 
 var id := ""
-var glow := Color(1.0, 0.72, 0.3)   # silah ucundaki isik
 var _mi: MeshInstance3D
 var _worn := "-"
 
-const SOFT := 0.30    # renk yumusatma: 0 = canli, 1 = gri
+const SOFT := 0.10    # renk yumusatma: 0 = canli, 1 = gri
 var light := false    # savasta kucuk gorunur: daha az ucgen yeter
 
 static var _meshes := {}
@@ -40,7 +39,7 @@ func _build(hero: String) -> void:
 	var root: Node3D = (load("res://models/heroes/%s.glb" % id) as PackedScene).instantiate()
 	add_child(root)
 	mat = ShaderMaterial.new()
-	mat.shader = load("res://shaders/toon_skin.gdshader")
+	mat.shader = load("res://shaders/toon_skin.gdshader" if light else "res://shaders/toon_skin_hd.gdshader")
 	# Kahramanin yuzu golgede kalmasin: isik biraz onden gelir.
 	mat.set_shader_parameter("sun", Vector3(0.42, 0.70, 0.58))
 	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
@@ -97,21 +96,24 @@ func _build(hero: String) -> void:
 	_tree.active = true
 
 
+## Kahraman seviye atladikca kiyafeti degisir: koylu, asker, sovalye, usta.
+static func tier(level: int) -> int:
+	return clampi(level / 5, 0, 3)
+
+
 ## Takili esyalari giydirir. eq: {"weapon": "emberblade:2", ...}
 ## Govde ve parcalar tek mesh'te birlesir: cizim sayisi artmaz.
-func dress(eq: Dictionary) -> void:
+func dress(eq: Dictionary, level := 1) -> void:
+	var t := tier(level)
 	var parts: Array[String] = []
 	for slot: String in GameData.items["slots"]:
 		if eq.has(slot):
 			parts.append(eq[slot])
-	var key := "%s %s" % [id, " ".join(parts)]
+	var key := "%s%d %s" % [id, t, " ".join(parts)]
 	if key == _worn:
 		return
 	_worn = key
-	glow = Color(1.0, 0.72, 0.3)
 	var weapon: String = eq.get("weapon", "")
-	if weapon:
-		glow = Color(GameData.items["list"][weapon.get_slice(":", 0)]["glow"])
 	if light:
 		key += " hafif"
 	if _outfits.has(key):
@@ -119,7 +121,7 @@ func dress(eq: Dictionary) -> void:
 		return
 	if _outfits.size() > 12:
 		_outfits.clear()
-	var a: Array = (_body_without_prop() if weapon else _meshes[id] as ArrayMesh).surface_get_arrays(0)
+	var a: Array = (_body_without_prop(t) if weapon else _body(t)).surface_get_arrays(0)
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var cs: PackedColorArray = a[Mesh.ARRAY_COLOR]
@@ -176,10 +178,14 @@ func _simplify(vs: PackedVector3Array, ix: PackedInt32Array) -> PackedInt32Array
 	return r if r.size() > 300 else ix
 
 
-func _body_without_prop() -> ArrayMesh:
-	var key := id + "_silahsiz"
+func _body(t: int) -> Mesh:
+	return _meshes[id] if t == 0 else load("res://models/gear/%s_t%d.res" % [id, t])
+
+
+func _body_without_prop(t: int) -> ArrayMesh:
+	var key := "%s%d_silahsiz" % [id, t]
 	if not _meshes.has(key):
-		var a: Array = (_meshes[id] as ArrayMesh).surface_get_arrays(0)
+		var a: Array = _body(t).surface_get_arrays(0)
 		var prop := _bones.find(_skel.find_bone(PROP[id]))
 		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 		var keep := PackedInt32Array()
