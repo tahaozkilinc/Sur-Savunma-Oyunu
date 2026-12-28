@@ -4,7 +4,7 @@ extends Node3D
 
 const SPACING := 7.0
 const NAV_H := 176.0
-const TABS := [["items", "armor", "TAB_ITEMS"], ["hero", "helm", "TAB_HERO"], ["home", "swords", "TAB_HOME"], ["talents", "tree", "TAB_TALENTS"], ["settings", "gear", "TAB_SETTINGS"]]
+const TABS := [["items", "armor", "TAB_ITEMS"], ["hero", "helm", "TAB_HERO"], ["home", "swords", "TAB_HOME"], ["talents", "tree", "TAB_TALENTS"], ["modes", "trophy", "TAB_MODES"]]
 
 var tab := "home"
 var _index := 0
@@ -24,24 +24,80 @@ var _page: Control
 var _nav: Control
 var _sheet_top := 0.0
 var _picked := ""      # ekipman sayfasinda secili parca
-var _glow_mat: Mesh
+var _vp: SubViewport   # arayuz buraya cizilir; yalnizca degisince yenilenir
+var _view: TextureRect
+var _shine: ColorRect
+var _go: Button
+var _awake := 0.0
+var _pages := {}       # kurulmus sayfalar; sekme degisince yeniden kurulmaz
+var _host: Control     # o an kurulan sayfa
+var _idle := 0
+var _popup: Control
+var _dressing: Array[Node] = []
+var _dressed := ""
+var _tint := Color.BLACK
+var _spark := Color.WHITE
+var _env: Environment
+var _ground: StandardMaterial3D
 
 
 func _ready() -> void:
 	_order = GameData.heroes["order"]
 	_index = maxi(_order.find(SaveData.hero), 0)
 	_cam_x = _index * SPACING
+	Stage.pick = {"mode": "campaign", "n": SaveData.last, "hard": false}
 	_stage()
+	_dress(Stage.region_of(SaveData.last))
+	_vp = SubViewport.new()
+	_vp.disable_3d = true
+	_vp.transparent_bg = true
+	_vp.size_2d_override_stretch = true
+	add_child(_vp)
+	_root = Control.new()
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vp.add_child(_root)
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_root)
-	get_viewport().size_changed.connect(rebuild, CONNECT_DEFERRED)
+	_view = TextureRect.new()
+	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_view.texture = _vp.get_texture()
+	var pm := CanvasItemMaterial.new()
+	pm.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	_view.material = pm
+	layer.add_child(_view)
+	_shine = ColorRect.new()
+	_shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/shine.gdshader")
+	_shine.material = sm
+	layer.add_child(_shine)
+	get_viewport().size_changed.connect(_resize, CONNECT_DEFERRED)
 	add_child(Quality.new())
-	rebuild()
+	_resize()
 	_band = _want_band()
+
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
+
+
+func _resize() -> void:
+	var v := get_viewport().get_visible_rect().size
+	var px := Vector2(DisplayServer.window_get_size())
+	if px.x < 1.0 or px.x > v.x:
+		px = v
+	_vp.size = Vector2i(px.round())
+	_vp.size_2d_override = Vector2i(v.round())
+	_root.size = v
+	rebuild()
+
+
+## Arayuz dokusunu bir sure her karede yenile (dokunma, gecis, kaydirma).
+func _wake(sec := 0.5) -> void:
+	_awake = maxf(_awake, sec)
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 # ------------------------------------------------------------- 3D sahne
@@ -50,6 +106,7 @@ func _stage() -> void:
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_COLOR
 	we.environment.background_color = Color("7fcb62")
+	_env = we.environment
 	add_child(we)
 	var sky := MeshInstance3D.new()
 	var sq := QuadMesh.new()
@@ -84,27 +141,9 @@ func _stage() -> void:
 	var gm := StandardMaterial3D.new()
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	gm.albedo_color = Color("7fcb62")
+	_ground = gm
 	g.material_override = gm
 	add_child(g)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var leaf := (load("res://models/toon_material.tres") as ShaderMaterial).duplicate() as ShaderMaterial
-	leaf.set_shader_parameter("sway", 0.02)
-	for id: String in ["tree_round", "tree_pine", "tree_autumn", "bush", "grass", "flower_2"]:
-		var big := id.begins_with("tree")
-		var n := 14 if big else 26
-		var pool := InstPool.create(self, GameData.model_mesh(id), n)
-		pool.material_override = leaf
-		pool.begin()
-		for i in n:
-			var z := rng.randf_range(-17, -7) if big else rng.randf_range(-6, -2.2)
-			pool.add(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4)), Vector3(rng.randf_range(-12, 26), -0.75, z)))
-		pool.end()
-	for i in 3:
-		var t := GameData.model("lantern_tower" if i == 1 else "cottage_%d" % (1 + i / 2))
-		t.position = Vector3(i * SPACING + [-2.6, 2.6, 2.6][i], -0.75, -8.5)
-		t.rotation.y = [0.5, 0.0, -0.4][i]
-		add_child(t)
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	var em := ShaderMaterial.new()
@@ -118,16 +157,76 @@ func _stage() -> void:
 	add_child(_cam)
 
 
+## Menu sahnesi secili bolumun bolgesine burunur.
+func _dress(region: String) -> void:
+	if region == _dressed:
+		return
+	_dressed = region
+	for n in _dressing:
+		n.queue_free()
+	_dressing.clear()
+	var look: Dictionary = GameData.levels["regions"][region]
+	_ground.albedo_color = Color(look["menu_ground"])
+	_env.background_color = Color(look["menu_ground"])
+	_sky.set_shader_parameter("low", World._v3(look["menu_sky"][0]))
+	_sky.set_shader_parameter("high", World._v3(look["menu_sky"][1]))
+	_spark = Color(look["ember"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var leaf := (load("res://models/toon_material.tres") as ShaderMaterial).duplicate() as ShaderMaterial
+	leaf.set_shader_parameter("sway", 0.02)
+	leaf.set_shader_parameter("tint", World._v3(look["leaf"]))
+	leaf.set_shader_parameter("cap", float(look["cap"]))
+	var solid := leaf.duplicate() as ShaderMaterial
+	solid.set_shader_parameter("sway", 0.0)
+	solid.set_shader_parameter("tint", Vector3.ONE)
+	var trees: Dictionary = look["trees"]
+	var sum := 0.0
+	for id: String in trees:
+		sum += float(trees[id])
+	for id: String in trees.keys() + ["bush", "grass"]:
+		var big := id.begins_with("tree")
+		var n := maxi(roundi(38.0 * float(trees[id]) / sum), 1) if big else 22
+		var pool := InstPool.create(self, GameData.model_mesh(id), n)
+		pool.material_override = leaf
+		_dressing.append(pool)
+		pool.begin()
+		for i in n:
+			var z := rng.randf_range(-17, -7) if big else rng.randf_range(-6, -2.2)
+			pool.add(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4)), Vector3(rng.randf_range(-12, 26), -0.75, z)))
+		pool.end()
+	for i in 3:
+		var t := GameData.model("lantern_tower" if i == 1 else "cottage_%d" % (1 + i / 2))
+		t.position = Vector3(i * SPACING + [-2.6, 2.6, 2.6][i], -0.75, -8.5)
+		t.rotation.y = [0.5, 0.0, -0.4][i]
+		for m: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
+			m.material_override = solid
+		add_child(t)
+		_dressing.append(t)
+
+
 ## Kahramanin sigacagi dikey aralik (ekran orani).
 func _want_band() -> Vector2:
 	var vh := get_viewport().get_visible_rect().size.y
 	if tab == "home":
-		return Vector2(0.2, 0.69)
+		return Vector2(0.2, 0.68)
 	return Vector2(170.0 / vh, maxf(_sheet_top / vh, 0.3))
 
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _awake > 0.0:
+		_awake -= dt
+		_idle = 0
+		if _awake <= 0.0:
+			_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	else:
+		_idle += 1
+		if _idle > 12:
+			_idle = 0
+			_prebuild()
+	if tab == "map":
+		return   # harita tum ekrani kapatir, 3D cizilmez
 	var e := 1.0 - exp(-9.0 * dt)
 	_cam_x = lerpf(_cam_x, _index * SPACING, e)
 	_band = _band.lerp(_want_band(), e)
@@ -135,21 +234,38 @@ func _process(dt: float) -> void:
 	_cam.rotation = Vector3(-0.17, 0, 0)
 	_cam.position = Vector3(_cam_x, 1.3, 0) + _cam.basis.z * span / (2.0 * tan(deg_to_rad(20.0))) - _cam.basis.y * (0.5 - (_band.x + _band.y) * 0.5) * span
 	for i in _heroes.size():
-		_heroes[i].visible = absf(i * SPACING - _cam_x) < 5.5
+		var on := absf(i * SPACING - _cam_x) < 5.5
+		if on != _heroes[i].visible or _heroes[i].process_mode == PROCESS_MODE_INHERIT != on:
+			_heroes[i].visible = on
+			_heroes[i].process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+		if not on:
+			continue
 		_heroes[i].set_run(0.0, dt)
 		_heroes[i].rotation.y = -0.25 + sin(_t * 0.6) * 0.18
 	var col := Color(GameData.heroes[_order[_index]]["color"])
-	_sky.set_shader_parameter("tint", Vector3(col.r, col.g, col.b))
+	if col != _tint:
+		_tint = col
+		_sky.set_shader_parameter("tint", Vector3(col.r, col.g, col.b))
 	_embers.begin()
 	for i in 26:
 		var f := fmod(_t * (0.1 + 0.05 * fmod(i * 0.37, 1.0)) + i * 0.619, 1.0)
 		var p := Vector3(_cam_x + sin(i * 2.4) * 3.2 + sin(_t + i) * 0.3, -0.5 + f * 5.5, cos(i * 1.7) * 1.8 - 0.6)
 		var n := _embers.add(Transform3D(Basis.from_scale(Vector3.ONE * 0.13 * sin(f * PI) + Vector3.ONE * 0.001), p))
-		_embers.multimesh.set_instance_color(n, Color(1.0, 0.72, 0.3) if i % 3 else col.lightened(0.3))
+		_embers.multimesh.set_instance_color(n, _spark if i % 3 else col.lightened(0.3))
 	_embers.end()
 
 
-func _unhandled_input(ev: InputEvent) -> void:
+func _input(ev: InputEvent) -> void:
+	if not (ev is InputEventScreenTouch or ev is InputEventScreenDrag or ev is InputEventMouse):
+		return
+	if not (ev is InputEventMouseMotion) or (ev as InputEventMouseMotion).button_mask != 0:
+		_wake(1.4 if tab in ["map", "items"] else 0.5)
+	_vp.push_input(ev, true)
+	if _popup == null and tab != "map" and not _vp.is_input_handled():
+		_swipe(ev)
+
+
+func _swipe(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION):
 		_drag = ev.pressed
 		_drag_from = ev.position
@@ -174,35 +290,97 @@ func select(i: int) -> void:
 
 func open(id: String) -> void:
 	tab = id
-	rebuild()
-	if _page:
-		_page.position.y += 90
+	_show()
+	if _page and id != "map":
+		_page.position.y += 60
 		_page.modulate.a = 0.0
 		var tw := _page.create_tween().set_parallel()
-		tw.tween_property(_page, "position:y", _page.position.y - 90, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_page, "modulate:a", 1.0, 0.12)
+		tw.tween_property(_page, "position:y", _page.position.y - 60, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_page, "modulate:a", 1.0, 0.1)
 
 
-func play() -> void:
+func play(mode := "campaign", hard := false) -> void:
+	Stage.pick = {"mode": mode, "n": SaveData.last, "hard": hard}
 	SaveData.store()
 	get_tree().change_scene_to_file.call_deferred("res://scenes/battle.tscn")
 
 
 # ------------------------------------------------------------- arayuz
-## Sekme, dil ya da deger degisince arayuz bastan kurulur; kucuk oldugu icin hizlidir.
+## Deger degisince tum sayfalar gecersiz olur; gorunen hemen, digerleri bos anda kurulur.
 func rebuild() -> void:
-	for c in _root.get_children():
-		_root.remove_child(c)
-		c.queue_free()
+	for id: String in _pages:
+		(_pages[id] as Node).queue_free()
+	_pages.clear()
+	_show()
+
+
+func _show() -> void:
+	if not _pages.has(tab):
+		_build(tab)
+	for id: String in _pages:
+		(_pages[id] as Control).visible = id == tab
+	_page = _pages[tab].get_meta("page")
+	_sheet_top = _pages[tab].get_meta("top", 0.0)
+	for c in [_top, _nav]:
+		if c:
+			(c as Node).queue_free()
+	_top = _layer()
+	_root.add_child(_top)
+	_host = _top
 	_top_bar()
+	_nav = _layer()
+	_root.add_child(_nav)
+	_host = _nav
+	_nav_bar()
+	if _popup:
+		_root.move_child(_popup, -1)
+	get_viewport().disable_3d = tab == "map"
+	_place_shine.call_deferred()
+	_wake(0.4)
+
+
+func _layer() -> Control:
+	var c := Control.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+func _build(id: String) -> void:
+	_host = _layer()
+	_root.add_child(_host)
 	_page = null
-	match tab:
+	_sheet_top = 0.0
+	match id:
 		"home": _home()
 		"hero": _hero_page()
 		"items": _items_page()
 		"talents": _talents_page()
-		"settings": _settings_page()
-	_nav_bar()
+		"modes": _modes_page()
+		"map": _map_page()
+	_host.set_meta("page", _page)
+	_host.set_meta("top", _sheet_top)
+	_pages[id] = _host
+
+
+## Bos anda siradaki sayfayi hazirlar; sekmeye basinca bekleme olmaz.
+func _prebuild() -> void:
+	for id: String in ["hero", "items", "talents", "modes", "map"]:
+		if not _pages.has(id):
+			var keep := [_page, _sheet_top]
+			_build(id)
+			(_pages[id] as Control).visible = false
+			_page = keep[0]
+			_sheet_top = keep[1]
+			return
+
+
+func _place_shine() -> void:
+	_shine.visible = tab == "home" and _popup == null and is_instance_valid(_go)
+	if _shine.visible:
+		var r := _go.get_global_rect()
+		_shine.position = r.position + Vector2(8, 8)
+		_shine.size = r.size - Vector2(16, 24)
 
 
 func _safe() -> Vector2:
@@ -222,15 +400,24 @@ func _top_bar() -> void:
 	lv.position = Vector2(28, y)
 	lv.size = Vector2(400, 104)
 	lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(lv)
+	_host.add_child(lv)
+	var gb := UiKit.button("", Color("6b5878"), 40, Vector2(104, 104))
+	gb.position = Vector2(_root.size.x - 132, y)
+	gb.size = Vector2(104, 104)
+	var gi := Icon.make("gear", 60)
+	gi.position = Vector2(22, 18)
+	gi.size = Vector2(60, 60)
+	gb.add_child(gi)
+	gb.pressed.connect(_settings, CONNECT_DEFERRED)
+	_host.add_child(gb)
 	var eb := UiKit.card(Color("5a4a63"), 40, 9)
 	eb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	eb.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	eb.position = Vector2(-28, y + 6)
-	eb.offset_right = -28
+	eb.position = Vector2(-150, y + 6)
+	eb.offset_right = -150
 	(eb.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_top = 6
 	(eb.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_bottom = 8
-	_root.add_child(eb)
+	_host.add_child(eb)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	eb.add_child(row)
@@ -248,15 +435,15 @@ func _nav_bar() -> void:
 	s.border_width_top = 6
 	bar.add_theme_stylebox_override("panel", s)
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	bar.offset_top = -NAV_H - bottom
-	_root.add_child(bar)
-	_nav = bar
+	_host.add_child(bar)
 	var w := _root.size.x if _root.size.x > 0 else 1080.0
 	var unit := w / 5.6
 	var x := 0.0
 	for i in TABS.size():
 		var id: String = TABS[i][0]
-		var on := id == tab
+		var on := id == tab or (id == "home" and tab == "map")
 		var bw := unit * (1.6 if on else 1.0)
 		var bt := UiKit.button("", UiKit.YELLOW if on else Color("6b5878"), 34)
 		bt.position = Vector2(x + 6, -34 if on else 14)
@@ -284,6 +471,10 @@ func _nav_bar() -> void:
 func _has_news(id: String) -> bool:
 	match id:
 		"talents": return SaveData.points() > 0
+		"modes":
+			for m: String in ["daily", "bosses"]:
+				if SaveData.mode_open(m) and SaveData.first_today(m):
+					return true
 		"items":
 			for k: String in SaveData.items:
 				if SaveData.can_merge(k):
@@ -305,31 +496,31 @@ func _home() -> void:
 	logo.offset_top = _safe().x + 118
 	logo.offset_bottom = logo.offset_top + 190
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(logo)
+	_host.add_child(logo)
+	var mid := _root.size.y * 0.47
 	for s: int in [-1, 1]:
 		if _index + s < 0 or _index + s >= _order.size():
 			continue
-		var ar := UiKit.button("", Color("6b5878"), 40, Vector2(104, 130))
-		ar.set_anchors_preset(Control.PRESET_CENTER_LEFT if s < 0 else Control.PRESET_CENTER_RIGHT)
-		ar.offset_left = 26 if s < 0 else -130
-		ar.offset_top = -70
+		var ar := UiKit.button("", Color("6b5878"), 40, Vector2(108, 132))
+		ar.position = Vector2(26 if s < 0 else _root.size.x - 134, mid)
+		ar.size = Vector2(108, 132)
 		var ic := Icon.make("left" if s < 0 else "right", 60)
-		ic.position = Vector2(22, 30)
+		ic.position = Vector2(24, 30)
 		ic.size = Vector2(60, 60)
 		ar.add_child(ic)
 		ar.pressed.connect(func() -> void: select(_index + s), CONNECT_DEFERRED)
-		_root.add_child(ar)
+		_host.add_child(ar)
+	var side_y := _safe().x + 330
+	_side("gift", "SIDE_GIFT", Color("e8573f"), side_y, SaveData.first_today("gift"), _gift)
+	if SaveData.mode_open("daily"):
+		_side("sun", "SIDE_DAILY", Color(GameData.modes["daily"]["color"]), side_y + 190, SaveData.first_today("daily"), play.bind("daily"))
 	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	v.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	v.offset_left = 60
-	v.offset_right = -60
-	v.offset_bottom = -NAV_H - 64 - _safe().y
-	v.offset_top = v.offset_bottom - 10
+	v.position = Vector2(60, 0)
+	v.size = Vector2(_root.size.x - 120, _root.size.y - NAV_H - 64 - _safe().y)
 	v.add_theme_constant_override("separation", 20)
 	v.alignment = BoxContainer.ALIGNMENT_END
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(v)
+	_host.add_child(v)
 	_page = v
 	var plate := UiKit.card(col, 30, 10)
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -341,30 +532,307 @@ func _home() -> void:
 	ps.content_margin_right = 40
 	plate.add_child(UiKit.text("%s   %s %d" % [tr(id + "_NAME"), tr("LEVEL"), SaveData.hero_level(id)], 46, Color.WHITE, 12))
 	v.add_child(plate)
-	var st := UiKit.card(UiKit.PAPER, 36, 12)
-	st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n := SaveData.last
+	var st := UiKit.button("", UiKit.PAPER, 40, Vector2(0, 168))
+	st.pressed.connect(open.bind("map"), CONNECT_DEFERRED)
 	v.add_child(st)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 26
+	row.offset_right = -26
+	row.offset_bottom = -8
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st.add_child(row)
-	row.add_child(UiKit.badge("wall", 112, Color("5fae4e")))
+	var reg := Stage.region_of(n)
+	row.add_child(UiKit.badge("map", 116, Color(GameData.levels["regions"][reg]["color"])))
 	var tx := VBoxContainer.new()
 	tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tx.alignment = BoxContainer.ALIGNMENT_CENTER
+	tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tx.add_theme_constant_override("separation", -6)
 	row.add_child(tx)
-	tx.add_child(UiKit.text("%s 1" % tr("STAGE"), 50))
-	tx.add_child(UiKit.text(tr("green_valley"), 38, Color("8a6a4f")))
-	var n := int(SaveData.stars.get("level_01", 0))
+	tx.add_child(UiKit.text("%s %d: %s" % [tr("STAGE"), n, tr("L%d" % n)], 46))
+	tx.add_child(UiKit.text(tr(reg), 36, Color("8a6a4f")))
+	var have := int(SaveData.stars.get("level_%02d" % n, 0))
+	var sr := HBoxContainer.new()
+	sr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sr.add_theme_constant_override("separation", 2)
 	for i in 3:
-		row.add_child(Icon.make("star", 74, Color("ffb21f") if i < n else Color("d3c19c")))
-	var go := UiKit.button(tr("BATTLE"), UiKit.YELLOW, 88, Vector2(0, 186))
+		sr.add_child(Icon.make("star", 58, Color("ffb21f") if i < have else Color("d3c19c")))
+	row.add_child(sr)
+	row.add_child(_center(Icon.make("right", 40, Color("8a6a4f"))))
+	_go = UiKit.button(tr("BATTLE"), UiKit.YELLOW, 88, Vector2(0, 186))
+	_go.pressed.connect(play)
+	v.add_child(_go)
+
+
+func _center(c: Control) -> Control:
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return c
+
+
+## Ana ekranin sag kenarindaki kare dugme.
+func _side(icon: String, label: String, col: Color, y: float, news: bool, f: Callable) -> void:
+	var bt := UiKit.button("", col, 40, Vector2(132, 132))
+	bt.position = Vector2(_root.size.x - 160, y)
+	bt.size = Vector2(132, 132)
+	var ic := Icon.make(icon, 82)
+	ic.position = Vector2(25, 20)
+	ic.size = Vector2(82, 82)
+	bt.add_child(ic)
+	bt.pressed.connect(f, CONNECT_DEFERRED)
+	_host.add_child(bt)
+	var l := UiKit.text(tr(label), 30, Color.WHITE, 12)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.position = Vector2(-54, 128)
+	l.size = Vector2(240, 40)
+	l.clip_text = false
+	bt.add_child(l)
+	if news:
+		var dot := NewsDot.new()
+		dot.position = Vector2(122, 12)
+		bt.add_child(dot)
+
+
+# ------------------------------------------------------------- acilir pencereler
+func _open_popup(title: String) -> VBoxContainer:
+	_close_popup()
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.06, 0.14, 0.66)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dim)
+	_popup = dim
+	dim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and not ev.pressed:
+			_close_popup.call_deferred())
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(c)
+	var p := UiKit.card(UiKit.PAPER, 52, 16)
+	(p.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(48)
+	p.custom_minimum_size.x = 860
+	c.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 26)
+	p.add_child(v)
+	v.add_child(UiKit.wrap(UiKit.text(title, 62), true))
+	_place_shine()
+	_wake()
+	return v
+
+
+func _close_popup() -> void:
+	if _popup:
+		_popup.queue_free()
+		_popup = null
+	_place_shine()
+	_wake()
+
+
+func _settings() -> void:
+	var v := _open_popup(tr("SETTINGS"))
+	var items := [
+		["LANGUAGE", Color("4b86cf"), func() -> void:
+			SaveData.locale = "en" if TranslationServer.get_locale().begins_with("tr") else "tr"
+			TranslationServer.set_locale(SaveData.locale)],
+		["DETAIL_OFF" if SaveData.fast else "DETAIL_ON", UiKit.GREEN, func() -> void:
+			SaveData.fast = not SaveData.fast
+			Quality.reset()],
+		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps],
+	]
+	for it: Array in items:
+		var bt := UiKit.button(tr(it[0]), it[1], 48, Vector2(0, 124))
+		bt.pressed.connect(func() -> void:
+			(it[2] as Callable).call()
+			SaveData.store()
+			rebuild()
+			_settings(), CONNECT_DEFERRED)
+		v.add_child(bt)
+	var cl := UiKit.button(tr("GO_ON"), UiKit.YELLOW, 52, Vector2(0, 130))
+	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
+	v.add_child(cl)
+
+
+func _gift() -> void:
+	var g := SaveData.take_gift()
+	if g.is_empty():
+		var v := _open_popup(tr("GIFT"))
+		v.add_child(UiKit.wrap(UiKit.text(tr("DONE_TODAY"), 42, Color("8a6a4f")), true))
+		var cl := UiKit.button(tr("GO_ON"), UiKit.YELLOW, 52, Vector2(0, 130))
+		cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
+		v.add_child(cl)
+		return
+	_reward(tr("GIFT"), g)
+
+
+func _reward(title: String, g: Dictionary) -> void:
+	rebuild()
+	_heroes[_index].special()
+	var v := _open_popup(title)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 40)
+	v.add_child(row)
+	var ei := Hud.EmberIcon.new()
+	ei.custom_minimum_size = Vector2(150, 150)
+	_reward_cell(row, ei, "+%d" % g["ember"], Color("e06a1b"))
+	for k: String in g["loot"]:
+		_reward_cell(row, UiKit.badge(SaveData.item_cfg(k)["icon"], 150, _item_color(k)), "%s (%s)" % [tr("I_" + k.get_slice(":", 0)), tr("R%d" % SaveData.rarity(k))], _item_color(k).darkened(0.3))
+	var cl := UiKit.button(tr("TAKE"), UiKit.YELLOW, 56, Vector2(0, 140))
+	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
+	v.add_child(cl)
+
+
+func _reward_cell(row: HBoxContainer, icon: Control, t: String, col: Color) -> void:
+	var c := VBoxContainer.new()
+	c.custom_minimum_size.x = 300
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	c.add_child(icon)
+	c.add_child(UiKit.wrap(UiKit.text(t, 40, col), true))
+	row.add_child(c)
+
+
+# ------------------------------------------------------------- modlar
+func _modes_page() -> void:
+	var v := _sheet(1010)
+	for id: String in ["daily", "endless", "bosses"]:
+		var m: Dictionary = GameData.modes[id]
+		var on := SaveData.mode_open(id)
+		var col := Color(m["color"])
+		var bt := UiKit.button("", col.lightened(0.62) if on else Color("cfc3ae"), 40)
+		bt.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(bt)
+		var row := HBoxContainer.new()
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.offset_left = 28
+		row.offset_right = -28
+		row.offset_bottom = -8
+		row.add_theme_constant_override("separation", 28)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bt.add_child(row)
+		row.add_child(UiKit.badge(m["icon"] if on else "lock", 176, col if on else Color("9a8f80")))
+		var tx := VBoxContainer.new()
+		tx.alignment = BoxContainer.ALIGNMENT_CENTER
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tx.add_theme_constant_override("separation", 0)
+		tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tx)
+		tx.add_child(UiKit.text(tr("M_" + id), 52))
+		tx.add_child(UiKit.wrap(UiKit.text(tr("MD_" + id), 32, Color("6b5346"))))
+		var note := tr("UNLOCK_AT") % int(m["unlock"])
+		var nc := Color("8a6a4f")
+		if on:
+			note = "%s: %d" % [tr("BEST"), int(SaveData.best.get(id, 0))]
+			if m.has("bonus"):
+				note = tr("REWARD_READY") if SaveData.first_today(id) else tr("DONE_TODAY")
+				nc = Color("2f8a45") if SaveData.first_today(id) else nc
+		tx.add_child(UiKit.text(note, 34, nc))
+		if on:
+			bt.pressed.connect(play.bind(id))
+
+
+# ------------------------------------------------------------- harita
+func _map_page() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color("4a3a55")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_host.add_child(bg)
+	var sc := ScrollContainer.new()
+	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_host.add_child(sc)
+	_page = sc
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.add_child(col)
+	var ids: Array = (GameData.levels["regions"] as Dictionary).keys()
+	var target := 0.0
+	var h := StageMap.HEAD + StageMap.STEP * int(GameData.levels["region_size"])
+	var pad_top := 150.0
+	var pad_bottom := 660.0 + _safe().y
+	for i in range(ids.size() - 1, -1, -1):
+		var m := StageMap.new()
+		m.region = ids[i]
+		m.first = i * int(GameData.levels["region_size"]) + 1
+		m.top = pad_top if i == ids.size() - 1 else 0.0
+		m.bottom = pad_bottom if i == 0 else 0.0
+		m.custom_minimum_size = Vector2(_root.size.x, h + m.top + m.bottom)
+		m.picked.connect(_pick_stage, CONNECT_DEFERRED)
+		m.chest.connect(func(k: int) -> void:
+			var g := SaveData.open_chest(m.region, k)
+			if not g.is_empty():
+				_reward(tr("CHEST"), g), CONNECT_DEFERRED)
+		col.add_child(m)
+	var n := SaveData.last
+	target = pad_top + h * ids.size() - (StageMap.HEAD * ((n - 1) / 10 + 1) + StageMap.STEP * (n - 0.5)) - _root.size.y * 0.42
+	(func() -> void:
+		if is_instance_valid(sc):
+			sc.scroll_vertical = int(target)
+			_wake(0.2)).call_deferred()
+	_stage_card(n)
+
+
+func _pick_stage(n: int) -> void:
+	SaveData.last = n
+	SaveData.store()
+	_dress(Stage.region_of(n))
+	var pos: int = (_page as ScrollContainer).scroll_vertical if tab == "map" else 0
+	rebuild()
+	var sc := _page as ScrollContainer
+	(func() -> void:
+		if is_instance_valid(sc):
+			sc.scroll_vertical = pos).call_deferred()
+
+
+## Haritanin altinda secili bolumun karti.
+func _stage_card(n: int) -> void:
+	var p := UiKit.card(UiKit.PAPER, 48, 8)
+	(p.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(28)
+	p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	p.offset_left = 14
+	p.offset_right = -14
+	p.offset_bottom = -NAV_H - 44 - _safe().y
+	p.offset_top = p.offset_bottom - 10
+	_host.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 18)
+	p.add_child(v)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	v.add_child(row)
+	var tx := VBoxContainer.new()
+	tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.add_theme_constant_override("separation", -4)
+	row.add_child(tx)
+	tx.add_child(UiKit.text("%s %d" % [tr("STAGE"), n], 36, Color("8a6a4f")))
+	tx.add_child(UiKit.text(tr("L%d" % n), 56))
+	var cfg: Dictionary = GameData.levels["campaign"][n - 1]
+	var kinds: Array = (cfg["enemies"] as Dictionary).keys()
+	kinds.append(cfg["boss"])
+	for id: String in kinds.slice(maxi(kinds.size() - 4, 0)):
+		var bd := UiKit.card(Color("c9b48c"), 28, 6)
+		(bd.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(6)
+		bd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bd.add_child(ModelView.make(id, 108))
+		row.add_child(bd)
+	var br := HBoxContainer.new()
+	br.add_theme_constant_override("separation", 16)
+	v.add_child(br)
+	var go := UiKit.button(tr("BATTLE"), UiKit.YELLOW, 66, Vector2(0, 150))
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.pressed.connect(play)
-	v.add_child(go)
-	var tw := go.create_tween().set_loops()
-	tw.tween_interval(1.6)
-	tw.tween_callback(func() -> void: go.pivot_offset = go.size / 2)
-	tw.tween_property(go, "scale", Vector2.ONE * 1.035, 0.16)
-	tw.tween_property(go, "scale", Vector2.ONE, 0.22)
+	br.add_child(go)
+	if SaveData.beaten(n):
+		var hs := int(SaveData.stars.get("level_%02dh" % n, 0))
+		var hb := UiKit.button("%s %d/3" % [tr("HARD"), hs], Color("c23a48"), 46, Vector2(330, 150))
+		hb.pressed.connect(play.bind("campaign", true))
+		br.add_child(hb)
 
 
 ## Alttan acilan sayfa. h: sayfa yuksekligi.
@@ -378,7 +846,7 @@ func _sheet(h: float) -> VBoxContainer:
 	p.offset_bottom = -NAV_H - 44 - _safe().y
 	p.offset_top = p.offset_bottom - h
 	(p.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(28)
-	_root.add_child(p)
+	_host.add_child(p)
 	_page = p
 	_sheet_top = vh + p.offset_top
 	var v := VBoxContainer.new()
@@ -622,28 +1090,6 @@ func _talents_page() -> void:
 				if SaveData.learn(b, t):
 					_heroes[_index].attack()
 					rebuild(), CONNECT_DEFERRED)
-
-
-func _settings_page() -> void:
-	var v := _sheet(520)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 26)
-	var items := [
-		["LANGUAGE", Color("4b86cf"), func() -> void:
-			SaveData.locale = "en" if TranslationServer.get_locale().begins_with("tr") else "tr"
-			TranslationServer.set_locale(SaveData.locale)],
-		["DETAIL_OFF" if SaveData.fast else "DETAIL_ON", UiKit.GREEN, func() -> void:
-			SaveData.fast = not SaveData.fast
-			Quality.reset()],
-		["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps],
-	]
-	for it: Array in items:
-		var bt := UiKit.button(tr(it[0]), it[1], 48, Vector2(0, 124))
-		bt.pressed.connect(func() -> void:
-			(it[2] as Callable).call()
-			SaveData.store()
-			rebuild(), CONNECT_DEFERRED)
-		v.add_child(bt)
 
 
 # ------------------------------------------------------------- kucuk cizimler

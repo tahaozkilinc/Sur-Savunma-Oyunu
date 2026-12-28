@@ -7,6 +7,7 @@ const PITCH := 0.92
 const DIST := 34.0
 const FOV := 36.0
 const EXTENT := 64.0
+const SOLID := {"lantern_tower": 2.0, "cottage_1": 1.7, "cottage_2": 1.7, "well": 0.9, "hay": 0.7, "barrel": 0.55, "lamp_post": 0.15}
 const CENTER := Vector2(0, 2)
 
 var b: Battle
@@ -23,6 +24,9 @@ var _lamps: Array[Vector4] = []
 var _blob_basis := Basis(Vector3.UP, 0.313)
 var _tufts: Array[MeshInstance3D] = []
 var curves := {}
+var solids: Array[Vector3] = []   # x, z, yaricap: kahraman iclerine giremez
+var look: Dictionary
+var _warns: InstPool
 var _trauma := 0.0
 var _focus := Vector3.ZERO
 var _t := 0.0
@@ -30,14 +34,15 @@ var _t := 0.0
 
 func setup(battle: Battle) -> void:
 	b = battle
+	look = GameData.levels["regions"][b.level["region"]]
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("6fb56a")
+	env.background_color = Color(look["sky"])
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	_noise_tex = _noise()
-	_bake_vp = _bake_viewport(2048, Color("76c45c"))
+	_bake_vp = _bake_viewport(2048, Color(look["grass"][1]))
 	_mask_vp = _bake_viewport(1024, Color.WHITE)
 	var grass := MeshInstance3D.new()
 	var gp := PlaneMesh.new()
@@ -45,8 +50,13 @@ func setup(battle: Battle) -> void:
 	grass.mesh = gp
 	grass.position = Vector3(CENTER.x, 0, CENTER.y)
 	grass.material_override = _shader_mat("bake_grass")
+	for k in 4:
+		(grass.material_override as ShaderMaterial).set_shader_parameter("c%d" % k, _v3(look["grass"][k]))
 	_bake_vp.add_child(grass)
 	var rm := _shader_mat("bake_road")
+	for k in 3:
+		rm.set_shader_parameter("c%d" % k, _v3(look["road"][k]))
+	rm.set_shader_parameter("lip", _v3(look["grass"][3]) * 0.68)
 	var i := 0
 	for id: String in b.level["paths"]:
 		var pts: Array = b.level["paths"][id]
@@ -76,6 +86,12 @@ func setup(battle: Battle) -> void:
 	cam.make_current()
 	_blobs = InstPool.create(self, _quad("blob"), 220)
 	_glows = InstPool.create(self, _quad("glow"), 90, true)
+	_warns = InstPool.create(self, _quad("warn"), 4)
+
+
+static func _v3(hex: String) -> Vector3:
+	var c := Color(hex)
+	return Vector3(c.r, c.g, c.b)
 
 
 func _shader_mat(id: String) -> ShaderMaterial:
@@ -164,6 +180,11 @@ func blob(p: Vector3, r: float) -> void:
 	_blobs.add(Transform3D(_blob_basis.scaled_local(Vector3(r * 1.35, 1, r)), Vector3(p.x - r * 0.5, 0.04, p.z + r * 0.16)))
 
 
+## Patron darbesinden once yerde beliren halka.
+func warn(p: Vector3, r: float) -> void:
+	_warns.add(Transform3D(Basis.from_scale(Vector3(r, 1, r)), p + Vector3.UP * 0.1))
+
+
 const WARM := Color(1.0, 0.78, 0.35)
 
 
@@ -176,6 +197,7 @@ func glow(p: Vector3, r: float, col := WARM) -> void:
 func begin_frame() -> void:
 	_blobs.begin()
 	_glows.begin()
+	_warns.begin()
 	for l: Vector4 in _lamps:
 		glow(Vector3(l.x, l.y, l.z), l.w * (1.0 + 0.06 * sin(_t * 5.0 + l.x * 3.0)))
 
@@ -229,6 +251,8 @@ func _place(id: String, x: float, z: float, yaw := 0.0, sc := 1.0, ao := 0.0) ->
 	_static(id, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)).scaled(Vector3.ONE * sc), Vector3(x, 0, z)))
 	if ao > 0.0:
 		_ao.append(Vector3(x, z, ao))
+	if SOLID.has(id):
+		solids.append(Vector3(x, z, float(SOLID[id]) * sc))
 
 
 ## Sabit modeli bulundugu bolgenin tek parca mesh'ine ekler (az cizim cagrisi).
@@ -250,8 +274,14 @@ func _commit_chunks() -> void:
 	var solid: Material = load("res://models/toon_material.tres")
 	var leaf := (solid as ShaderMaterial).duplicate() as ShaderMaterial
 	leaf.set_shader_parameter("sway", 0.022)
+	leaf.set_shader_parameter("tint", _v3(look["leaf"]))
+	leaf.set_shader_parameter("cap", float(look["cap"]))
+	if float(look["cap"]) > 0.0:
+		solid = (solid as ShaderMaterial).duplicate()
+		(solid as ShaderMaterial).set_shader_parameter("cap", float(look["cap"]) * 0.85)
 	var tuft := leaf.duplicate() as ShaderMaterial
 	tuft.set_shader_parameter("sway", 0.16)
+	tuft.set_shader_parameter("tint", _v3(look["tuft"]))
 	var shadow := _shader_mat("bake_shadow")
 	for key: String in _chunks:
 		var mesh := (_chunks[key] as SurfaceTool).commit()
@@ -292,8 +322,8 @@ func _scenery() -> void:
 	_place("hay", 9.8, -5.1, 75, 0.85, 0.8)
 	_place("hay", -9.4, -5.2, 10, 1.0, 0.9)
 	_place("flag", -1.9, -7.9, 0, 1.0, 0.4)
-	_place("flag", 8.0, -2.4, 0, 1.15, 0.4)
-	_place("flag", -8.3, -2.4, 0, 1.15, 0.4)
+	_place("flag", 12.6, -1.8, 0, 1.15, 0.4)
+	_place("flag", -12.6, -1.8, 0, 1.15, 0.4)
 	for f: Array in [[8.0, -7.3, 78], [8.3, -10.4, -100], [10.0, -6.7, -12], [12.1, -7.1, -12], [-12.0, -7.2, 15], [-14.0, -7.8, 15], [-7.4, -12.8, 100]]:
 		_place("fence", f[0], f[1], f[2])
 	# Isikli noktalar: x, y, z, yaricap.
@@ -305,7 +335,9 @@ func _scenery() -> void:
 	_place("cliff", 27, -12, -80)
 	_place("cliff", 29, 6, -90)
 	_place("cliff", -29, -14, 80)
-	var want := {"tree_round": 26, "tree_autumn": 9, "tree_pine": 40, "rock": 22, "bush": 34, "grass": 300, "flower_1": 45, "flower_2": 45}
+	var want := (look["trees"] as Dictionary).duplicate()
+	want.merge({"rock": 22, "bush": 34})
+	want.merge(look["tufts"])
 	for id: String in want:
 		var big := id.begins_with("tree") or id == "rock"
 		var left: int = want[id]
@@ -327,10 +359,14 @@ func _scenery() -> void:
 			for k in n:
 				var q := p + Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6)) * float(k > 0)
 				_static(id, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s * (1.0 - k * 0.15)), q))
+			if id == "rock" or big:
+				solids.append(Vector3(p.x, p.z, s * (0.8 if id == "rock" else 0.55)))
 			if big or id == "bush":
 				_ao.append(Vector3(p.x, p.z, s * (1.05 if big else 0.7)))
 			left -= 1
 	_commit_chunks()
+	var area := Hero.BOUNDS.grow(2.0)
+	solids = solids.filter(func(q: Vector3) -> bool: return area.has_point(Vector2(q.x, q.y)))
 
 
 func _road_dist(p: Vector3) -> float:
@@ -368,6 +404,7 @@ func tick(dt: float) -> void:
 	_t += dt
 	_blobs.end()
 	_glows.end()
+	_warns.end()
 	_focus = _focus.lerp(_want_focus(), 1.0 - exp(-3.2 * dt))
 	var back := Vector3(0, sin(PITCH), cos(PITCH)).rotated(Vector3.UP, YAW)
 	_trauma = maxf(_trauma - dt * 1.6, 0.0)

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded;
 // Yalnizca acilista bir kez, zemin dokusuna pisirilir. Agir olmasi sorun degil.
 uniform sampler2D noise_tex : repeat_enable, filter_linear;
+uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform vec3 c3;
 varying vec2 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -9,9 +10,9 @@ void fragment() {
 	float n = texture(noise_tex, wp * 0.024).r;
 	float m = texture(noise_tex, wp * 0.09 + 0.37).r;
 	float f = texture(noise_tex, wp * 0.5 + 0.11).r;
-	vec3 c = mix(vec3(0.42, 0.73, 0.35), vec3(0.48, 0.79, 0.37), smoothstep(0.36, 0.42, n * 0.7 + m * 0.3));
-	c = mix(c, vec3(0.56, 0.84, 0.41), smoothstep(0.55, 0.60, n * 0.6 + m * 0.4));
-	c = mix(c, vec3(0.36, 0.67, 0.35), smoothstep(0.60, 0.66, texture(noise_tex, wp * 0.05 + 0.7).r));
+	vec3 c = mix(c0, c1, smoothstep(0.36, 0.42, n * 0.7 + m * 0.3));
+	c = mix(c, c2, smoothstep(0.55, 0.60, n * 0.6 + m * 0.4));
+	c = mix(c, c3, smoothstep(0.60, 0.66, texture(noise_tex, wp * 0.05 + 0.7).r));
 	c *= 0.95 + 0.10 * f;
 	// Firca darbesi gibi kucuk ot izleri.
 	for (int i = 0; i < 2; i++) {

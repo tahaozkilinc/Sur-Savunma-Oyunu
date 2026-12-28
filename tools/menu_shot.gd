@@ -14,7 +14,10 @@ func _run() -> void:
 	var save := root.get_node("SaveData")
 	save.ember = 134
 	save.account_xp = 700
-	save.stars = {"level_01": 2}
+	save.stars = {}
+	for i in 13:
+		save.stars["level_%02d" % (i + 1)] = 2 + i % 2
+	save.last = 14
 	save.upgrades = {"mage": {"hp": 3, "damage": 4}}
 	save.items = {"emberblade:1": 1, "emberblade:0": 2, "stormcore:0": 1, "stoneplate:2": 1, "goldring:0": 1, "fangring:3": 1, "echoring:4": 1}
 	save.equip = {"weapon": "emberblade:1", "armor": "stoneplate:2", "ring": "fangring:3"}
@@ -24,7 +27,7 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/menu.tscn")
 	for i in 3:
 		await process_frame
-	for t: String in ["home", "hero", "items", "talents"]:
+	for t: String in ["home", "hero", "items", "talents", "modes", "map"]:
 		current_scene.open(t)
 		RenderingServer.render_loop_enabled = false   # --fixed-fps ile calisir
 		for i in 40:

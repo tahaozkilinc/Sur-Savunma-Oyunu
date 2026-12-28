@@ -15,8 +15,8 @@ func _ready() -> void:
 
 
 func _done(won: bool, stars: int) -> void:
-	print("BOT mode=%s won=%s stars=%d time=%.0f kills=%d wall=%.0f%% lv=%d falls=%d gold_left=%d towers=%s archers=%d peak=%d" % [
-		mode if mode else "play", won, stars, b.time, b.kills, b.wall.hp / b.wall.max_hp * 100, b.xp_level, b.hero.falls, b.gold,
+	print("BOT mode=%s won=%s stars=%d wave=%d time=%.0f kills=%d wall=%.0f%% lv=%d falls=%d gold_left=%d towers=%s archers=%d peak=%d" % [
+		mode if mode else "play", won, stars, b.wave, b.time, b.kills, b.wall.hp / b.wall.max_hp * 100, b.xp_level, b.hero.falls, b.gold,
 		b.towers.map(func(t: Tower) -> int: return t.level), b.archers.size(), _peak])
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
@@ -28,7 +28,7 @@ func _process(_dt: float) -> void:
 		b.wall.hp = b.wall.max_hp
 		while b.enemies.alive_count() < 140:
 			b.enemies.spawn("clay_soldier", "main", randf() * 0.95)
-	if b.time > 600:
+	if b.time > (1500 if b.level["mode"] == "endless" else 600):
 		print("BOT zaman asimi")
 		get_tree().quit(1)
 	var h := b.hero

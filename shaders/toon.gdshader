@@ -5,6 +5,8 @@ render_mode unshaded;
 // INSTANCE_CUSTOM (kalabalik askerler): x = vurus parlamasi, y = yuruyus evresi, z = hamle, w = 1.
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform float sway = 0.0;
+uniform vec3 tint = vec3(1.0);
+uniform float cap = 0.0;   // yukari bakan yuzeylerde kar
 uniform vec3 sun = vec3(0.619, 0.781, 0.080);
 varying vec3 v_col;
 
@@ -32,7 +34,12 @@ void vertex() {
 		float w = sin(TIME * 1.7 + wp.x * 0.6 + wp.z * 0.35) + 0.5 * sin(TIME * 3.1 + wp.z * 0.9);
 		VERTEX.x += w * sway * VERTEX.y;
 	}
-	v_col = toon(COLOR, n, normalize(CAMERA_POSITION_WORLD - wp), sun, max(flash, INSTANCE_CUSTOM.x));
+	vec4 base = COLOR;
+	if (base.a > 0.6) {
+		base.rgb *= tint;
+		base.rgb = mix(base.rgb, vec3(0.93, 0.97, 1.0), cap * smoothstep(0.25, 0.7, n.y));
+	}
+	v_col = toon(base, n, normalize(CAMERA_POSITION_WORLD - wp), sun, max(flash, INSTANCE_CUSTOM.x));
 }
 
 void fragment() {

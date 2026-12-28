@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://models/bomb_tower_1_base.res" id="1_xph75"]
+[ext_resource type="ArrayMesh" path="res://models/bomb_tower_1_head.res" id="2_h63be"]
+
+[node name="BombTower1" type="Node3D"]
+
+[node name="Base" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_xph75")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
+mesh = ExtResource("2_h63be")

@@ -4,8 +4,6 @@ extends Node3D
 
 signal finished(won: bool, stars: int)
 
-const LEVEL_ID := "level_01"
-
 var level: Dictionary
 var world: World
 var hero: Hero
@@ -27,9 +25,11 @@ var kills := 0
 var over := false
 var wave := 0            # baslamis dalga sayisi
 var wave_timer := 0.0
+var _next: Dictionary     # siradaki dalga
 var spawn_queue: Array[Dictionary] = []
 var perf := false
 var mods: Dictionary      # kahraman + ekipman + yetenek + secilen gucler
+var _base: Dictionary
 var powers := {}          # {"damage": 2, ...}
 var xp := 0
 var xp_level := 1
@@ -49,12 +49,21 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--seed="):
 			seed(int(a.trim_prefix("--seed=")))
-	level = GameData.levels[LEVEL_ID]
+		elif a.begins_with("--level="):
+			Stage.pick = {"mode": "campaign", "n": int(a.trim_prefix("--level=")), "hard": "--hard" in args}
+		elif a.begins_with("--mode="):
+			Stage.pick = {"mode": a.trim_prefix("--mode="), "n": 1, "hard": false}
+		elif a.begins_with("--as="):
+			SaveData.pretend(int(a.trim_prefix("--as=")))
+	level = Stage.make(Stage.pick)
 	var hid := SaveData.hero
 	for a in args:
 		if a.begins_with("--hero="):
 			hid = a.trim_prefix("--hero=")
-	mods = SaveData.stats(hid)
+	_base = SaveData.stats(hid)
+	for r: String in level["rules"]:
+		_base = SaveData.apply(_base, [[GameData.modes["mutators"][r], 1]])
+	mods = _base
 	gold = int(level["start_gold"]) + int(mods["start_gold"])
 	world = World.new()
 	world.setup(self)
@@ -92,7 +101,9 @@ func _ready() -> void:
 	world.snap_camera()
 	add_child(Quality.new())
 	_prewarm()
-	wave_timer = float(level["waves"][0]["delay"])
+	_next = Stage.wave(level, 0)
+	wave_timer = float(_next["delay"])
+	hud.intro()
 	for a in args:
 		if a.begins_with("--bot"):
 			bot = TestBot.new()
@@ -131,8 +142,11 @@ func _process(delta: float) -> void:
 
 ## Ilk kullanimda takilma olmasin diye modelleri ve golgelendiricileri bastan yukler.
 func _prewarm() -> void:
-	for l: Dictionary in GameData.towers["arrow_tower"]["levels"]:
-		GameData.model(l["model"]).free()
+	for p: Dictionary in level["pads"]:
+		if (p["type"] as String).ends_with("_tower"):
+			for l: Dictionary in GameData.towers[p["type"]]["levels"]:
+				GameData.model(l["model"]).free()
+	enemies.prewarm(Stage.kinds(level))
 	for id: String in ["up_arrow", "archer", "hammer"]:
 		GameData.model(id).free()
 	hud.prewarm()
@@ -185,13 +199,13 @@ func _perf_report(delta: float) -> void:
 
 
 func wave_count() -> int:
-	return (level["waves"] as Array).size()
+	return int(level["total"]) if not level.has("waves") else (level["waves"] as Array).size()
 
 
 func _tick_waves(dt: float) -> void:
 	var clear := spawn_queue.is_empty() and enemies.alive_count() == 0
 	if wave < wave_count():
-		var w: Dictionary = level["waves"][wave]
+		var w := _next
 		var ready := true
 		if w.get("wait_for", "") == "first_build":
 			# Ogretici: ilk kule kurulana kadar bekle.
@@ -206,6 +220,9 @@ func _tick_waves(dt: float) -> void:
 	for s in spawn_queue:
 		s["t"] -= dt
 		if s["t"] <= 0.0:
+			if enemies.alive_count() >= EnemySystem.CAP - 12:
+				s["t"] = 0.3   # saha dolu: yer acilinca devam
+				continue
 			enemies.spawn(s["enemy"], s["path"], s["at"], s["hp"])
 			s["left"] -= 1
 			s["t"] += s["interval"]
@@ -221,7 +238,8 @@ func _start_wave(w: Dictionary) -> void:
 			"at": float(w.get("start_at", 0.0)), "hp": float(w.get("hp", 1.0)),
 		})
 	if wave < wave_count():
-		wave_timer = float(level["waves"][wave]["delay"])
+		_next = Stage.wave(level, wave)
+		wave_timer = float(_next["delay"])
 	hud.wave_started()
 
 
@@ -244,7 +262,9 @@ func on_wall_destroyed() -> void:
 func _finish(won: bool) -> void:
 	over = true
 	var stars := 0
-	if won:
+	if level["mode"] == "endless":
+		won = wave > 5
+	if won and not wall.broken:
 		stars = 1
 		var r := wall.hp / wall.max_hp
 		if r >= float(level["stars"]["two_wall"]):
@@ -252,11 +272,10 @@ func _finish(won: bool) -> void:
 		if r >= float(level["stars"]["three_wall"]) and hero.falls == 0:
 			stars = 3
 		coins.collect_all()
-	if won:
 		hero.cheer()
 	if won:
 		loot.append(SaveData.roll_item())
-	var gain := SaveData.finish_battle(LEVEL_ID, won, stars, kills, loot)
+	var gain := SaveData.finish_battle(Stage.pick, won, stars, kills, maxi(wave - 1, 0), loot)
 	finished.emit(won, stars)
 	hud.show_result(won, stars, gain)
 
@@ -327,7 +346,7 @@ func take_power(id: String) -> void:
 	var list: Array = []
 	for k: String in powers:
 		list.append([GameData.powers["list"][k], powers[k]])
-	mods = SaveData.apply(SaveData.stats(hero.id), list)
+	mods = SaveData.apply(_base, list)
 	hero.refresh(mods, float(p.get("heal", 0.0)))
 	if p.has("wall_heal"):
 		wall.repair(float(p["wall_heal"]))

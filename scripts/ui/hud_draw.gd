@@ -58,7 +58,7 @@ func _draw() -> void:
 		_warm -= 1
 		_text(Vector2(-900, -900), "0123456789+-", 48, Color.WHITE, 1.0)
 	for e in b.enemies.list:
-		if e.hp < e.max_hp and not e.dead:
+		if e.hp < e.max_hp and not e.dead and e != hud.b.enemies.boss:
 			var p := cam.unproject_position(e.pos + Vector3.UP * (e.height + 0.3))
 			var w := 130.0 if e.radius > 0.7 else 54.0
 			draw_rect(Rect2(p.x - w / 2 - 3, p.y - 3, w + 6, 14), Color(0.13, 0.1, 0.12, 0.85))

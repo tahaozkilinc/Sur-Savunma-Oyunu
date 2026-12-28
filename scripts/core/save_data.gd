@@ -3,7 +3,7 @@ extends Node
 
 const PATH := "user://save.json"
 const BACKUP := "user://save.bak"
-const VERSION := 2
+const VERSION := 3
 
 var ember := 0
 var hero := "warrior"
@@ -13,6 +13,10 @@ var equip := {}         # {"weapon": "emberblade:0", ...}
 var talents := {}       # {"t_damage": 2, ...}
 var account_xp := 0     # toplam; seviye buradan hesaplanir
 var stars := {}         # {"level_01": 3}
+var best := {}          # {"endless": dalga}
+var days := {}          # {"gift": "2026-01-31", ...} gunluk oduller
+var chests := {}        # {"green_valley:0": 1}
+var last := 1           # haritada secili bolum
 var locale := ""
 var fast := false       # sabit dusuk grafik kalitesi
 var enabled := true     # test botu kayda dokunmaz
@@ -67,6 +71,16 @@ func _read(path: String) -> bool:
 	var st := _dict(d, "stars")
 	for k: String in st:
 		stars[k] = clampi(int(st[k]), 0, 3)
+	best = {}
+	for k: String in _dict(d, "best"):
+		best[k] = maxi(int(d["best"][k]), 0)
+	days = {}
+	for k: String in _dict(d, "days"):
+		days[k] = str(d["days"][k])
+	chests = {}
+	for k: String in _dict(d, "chests"):
+		chests[k] = 1
+	last = clampi(int(d.get("last", unlocked())), 1, unlocked())
 	return true
 
 
@@ -86,7 +100,7 @@ func store() -> void:
 		push_warning("Kayit yazilamadi: %s" % FileAccess.get_open_error())
 		return
 	f.store_string(JSON.stringify({"version": VERSION, "ember": ember, "hero": hero, "upgrades": upgrades, "items": items,
-		"equip": equip, "talents": talents, "account_xp": account_xp, "stars": stars, "locale": locale, "fast": fast}))
+		"equip": equip, "talents": talents, "account_xp": account_xp, "stars": stars, "best": best, "days": days, "chests": chests, "last": last, "locale": locale, "fast": fast}))
 	f.close()
 
 
@@ -158,6 +172,8 @@ func stats(h: String) -> Dictionary:
 		for n: Dictionary in br["nodes"]:
 			if int(talents.get(n["id"], 0)) > 0:
 				list.append([n, talents[n["id"]]])
+	if GameData.talents.has("per_level"):
+		list.append([GameData.talents["per_level"], int(account()["level"]) - 1])
 	return apply(s, list)
 
 
@@ -284,19 +300,149 @@ func reset_talents() -> void:
 	store()
 
 
+# ------------------------------------------------------------- bolumler
+## Acik olan en ileri bolum.
+func unlocked() -> int:
+	var n := 1
+	while n < Stage.count() and int(stars.get("level_%02d" % n, 0)) > 0:
+		n += 1
+	return n
+
+
+func beaten(n: int) -> bool:
+	return int(stars.get("level_%02d" % n, 0)) > 0
+
+
+func region_stars(id: String) -> int:
+	var sum := 0
+	for n in range(1, Stage.count() + 1):
+		if Stage.region_of(n) == id:
+			sum += int(stars.get("level_%02d" % n, 0))
+	return sum
+
+
+func mode_open(mode: String) -> bool:
+	return beaten(int(GameData.modes[mode]["unlock"]))
+
+
+func first_today(what: String) -> bool:
+	return days.get(what, "") != Stage.today()
+
+
+## Sandik durumu: 0 = kapali, 1 = alinabilir, 2 = alindi.
+func chest_state(region: String, i: int) -> int:
+	if chests.has("%s:%d" % [region, i]):
+		return 2
+	return int(region_stars(region) >= int(GameData.modes["chests"]["stars"][i]))
+
+
+func open_chest(region: String, i: int) -> Dictionary:
+	if chest_state(region, i) != 1:
+		return {}
+	var c: Dictionary = GameData.modes["chests"]
+	chests["%s:%d" % [region, i]] = 1
+	return _give(int(c["ember"][i]), [_item_of(int(c["rarity"][i]))])
+
+
+func take_gift() -> Dictionary:
+	if not first_today("gift"):
+		return {}
+	days["gift"] = Stage.today()
+	var g: Dictionary = GameData.modes["gift"]
+	var list: Array[String] = []
+	for i in int(g["items"]):
+		list.append(roll_item())
+	return _give(int(g["ember"]), list)
+
+
+func _item_of(tier: int) -> String:
+	return "%s:%d" % [(GameData.items["list"] as Dictionary).keys().pick_random(), tier]
+
+
+func _give(gain: int, list: Array) -> Dictionary:
+	ember += gain
+	for k: String in list:
+		_receive(k)
+	store()
+	return {"ember": gain, "loot": list, "points": 0}
+
+
+func _receive(k: String) -> void:
+	add_item(k)
+	if not equip.has(slot_of(k)):
+		equip[slot_of(k)] = k
+
+
 # ------------------------------------------------------------- savas sonu
-func finish_battle(level: String, won: bool, n_stars: int, kills: int, loot: Array[String]) -> Dictionary:
+func finish_battle(pick: Dictionary, won: bool, n_stars: int, kills: int, waves: int, loot: Array[String]) -> Dictionary:
+	var mode: String = pick["mode"]
+	var n := int(pick["n"]) if mode == "campaign" else unlocked()
 	var r: Dictionary = GameData.heroes["rewards"]
 	var x: Dictionary = GameData.talents["xp_reward"]
-	var bonus := func(c: Dictionary) -> int: return int(kills * float(c["per_kill"])) + (int(c["win"]) + n_stars * int(c["per_star"]) if won else 0)
-	var gain: int = bonus.call(r)
+	var k := 1.0 + float(r["per_stage"]) * (n - 1)
+	if pick.get("hard", false):
+		k *= float(GameData.levels["hard"]["reward"])
+	var bonus := func(c: Dictionary) -> float: return kills * float(c["per_kill"]) + (int(c["win"]) + n_stars * int(c["per_star"]) if won else 0)
+	var gain := int(bonus.call(r) * k)
 	var before := int(account()["level"])
+	var record := false
+	if mode == "campaign":
+		var id := Stage.key(pick)
+		stars[id] = maxi(int(stars.get(id, 0)), n_stars)
+	elif waves > int(best.get(mode, 0)):
+		best[mode] = waves
+		record = mode == "endless"
+	if won and GameData.modes.has(mode) and (GameData.modes[mode] as Dictionary).has("bonus") and first_today(mode):
+		days[mode] = Stage.today()
+		var bo: Dictionary = GameData.modes[mode]["bonus"]
+		gain += int(bo["ember"])
+		for i in int(bo["items"]):
+			loot.append(roll_item())
 	ember += gain
 	account_xp += int(bonus.call(x))
-	stars[level] = maxi(int(stars.get(level, 0)), n_stars)
-	for k in loot:
-		add_item(k)
-		if not equip.has(slot_of(k)):
-			equip[slot_of(k)] = k
+	for i in loot:
+		_receive(i)
 	store()
-	return {"ember": gain, "loot": loot, "points": int(account()["level"]) - before}
+	return {"ember": gain, "loot": loot, "points": int(account()["level"]) - before, "record": record}
+
+
+## Denge testi: n. bolume gelmis ortalama bir oyuncunun gucunu kurar (kayda yazilmaz).
+func pretend(n: int) -> void:
+	enabled = false
+	var h := hero
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--hero="):
+			h = a.trim_prefix("--hero=")
+	ember = 0
+	account_xp = 0
+	upgrades = {}
+	items = {}
+	equip = {}
+	talents = {}
+	stars = {}
+	for i in range(1, n):
+		var loot: Array[String] = [roll_item(), roll_item()]
+		finish_battle({"mode": "campaign", "n": i}, true, 2, 170, 6, loot)
+	while true:
+		var pickd := ""
+		for k: String in ["damage", "hp", "speed", "pickup_radius"]:
+			var c := cost(h, k)
+			if c >= 0 and c <= ember and (pickd == "" or c < cost(h, pickd)):
+				pickd = k
+		if pickd == "":
+			break
+		buy(h, pickd)
+	var again := true
+	while again:
+		again = false
+		for k: String in items.keys():
+			if items.has(k) and can_merge(k):
+				merge(k)
+				again = true
+	for k: String in items:
+		if not equip.has(slot_of(k)) or rarity(k) > rarity(equip[slot_of(k)]):
+			equip[slot_of(k)] = k
+	for t in 4:
+		for br in 3:
+			while can_learn(br, t):
+				learn(br, t)

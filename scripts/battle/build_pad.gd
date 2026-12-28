@@ -74,7 +74,7 @@ func _quad(parent: Node3D, size: Vector2, pos: Vector3, col: Color) -> MeshInsta
 ## Siradaki seviye icin fiyat; -1 = artik alinacak bir sey yok.
 func cost() -> int:
 	match type:
-		"arrow_tower":
+		"arrow_tower", "bomb_tower", "frost_tower":
 			var l: Array = GameData.towers[type]["levels"]
 			return int(l[built]["cost"]) if built < l.size() else -1
 		"archer":
@@ -101,13 +101,13 @@ func _refresh() -> void:
 		_icon = null
 	var id := ""
 	match type:
-		"arrow_tower": id = "arrow_tower_1" if built == 0 else "up_arrow"
+		"arrow_tower", "bomb_tower", "frost_tower": id = type + "_1" if built == 0 else "up_arrow"
 		"archer": id = "archer"
 		"repair": id = "hammer"
 	if cost() >= 0:
 		_icon = GameData.model(id)
 		_frame.add_child(_icon)
-		if type == "arrow_tower" and built == 0:
+		if is_tower() and built == 0:
 			# Kurulacak kulenin saydam onizlemesi.
 			var g := ShaderMaterial.new()
 			g.shader = load("res://shaders/ghost.gdshader")
@@ -115,7 +115,11 @@ func _refresh() -> void:
 				(m as MeshInstance3D).material_override = g
 				(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Kule kurulunca yukseltme alani kulenin yanina kayar.
-	_frame.position.x = float(cfg.get("upgrade_dx", 2.45)) if type == "arrow_tower" and built > 0 else 0.0
+	_frame.position.x = float(cfg.get("upgrade_dx", 2.45)) if is_tower() and built > 0 else 0.0
+
+
+func is_tower() -> bool:
+	return type.ends_with("_tower")
 
 
 func center() -> Vector3:
@@ -154,16 +158,16 @@ func tick(dt: float) -> void:
 	_fill.scale = Vector3(maxf(k, 0.001), 1, maxf(k, 0.001))
 	_label.text = str(remaining())
 	_label.modulate = Color.WHITE if b.gold >= remaining() else Color("ffd9d0")
-	var tall := type == "arrow_tower" and built == 0
+	var tall := is_tower() and built == 0
 	var low := HALF + 0.05
 	_label.position = Vector3(0.3, 0.45, low)
 	_coin.position = Vector3(-0.45, 0.45, low)
 	_coin.rotation = Vector3(PI / 2 - 0.6, World.YAW, 0)
 	if _icon:
 		_icon.rotation.y = 0.0 if tall else (sin(_t * 1.6) * 0.5 + World.YAW)
-		if type == "arrow_tower" and not tall:
+		if is_tower() and not tall:
 			_icon.rotation = Vector3(-0.7, World.YAW, 0)
-		_icon.position.y = 0.05 if type in ["arrow_tower", "archer"] and built == 0 or type == "archer" else 0.3 + sin(_t * 3.0) * 0.12
+		_icon.position.y = 0.05 if (is_tower() or type == "archer") and built == 0 or type == "archer" else 0.3 + sin(_t * 3.0) * 0.12
 
 
 func _hero_on() -> bool:
@@ -177,11 +181,13 @@ func _complete() -> void:
 	_stand = -0.6
 	b.world.shake(0.18)
 	match type:
-		"arrow_tower":
+		"arrow_tower", "bomb_tower", "frost_tower":
 			built += 1
 			if tower == null:
 				tower = Tower.new()
 				tower.b = b
+				tower.type = type
+				b.world.solids.append(Vector3(position.x, position.z, 1.3))
 				tower.position = position
 				b.add_child(tower)
 				b.towers.append(tower)
@@ -195,7 +201,7 @@ func _complete() -> void:
 			var a := Archer.new()
 			a.b = b
 			a.position = position
-			a.goal = Vector3([-2.0, 2.0, -7.9][built % 3], 0, -1.1)
+			a.goal = Vector3([-1.9, 1.9, -3.0][built % 3], 0, -1.1)
 			b.add_child(a)
 			b.archers.append(a)
 			built += 1

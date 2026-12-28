@@ -20,11 +20,13 @@ var falls := 0
 var respawn := 0.0
 var traveled := 0.0
 var charge := 0.0
+var chill := 0.0             # buz vurusu: yavaslar
 var _aura := 0.0
 var _idle := 0.0
 var _cd := 0.0
 var _safe := 0.0
 var _flash := 0.0
+var _flash_set := -1.0
 var _dust := 0.0
 var _busy := 0.0             # ozel guc animasyonu surerken
 var _pending: Array[Dictionary] = []   # {t, f}: animasyonun vurus anina ertelenen isler
@@ -158,7 +160,9 @@ func tick(dt: float) -> void:
 	_cd = maxf(_cd - dt, 0.0)
 	_busy = maxf(_busy - dt, 0.0)
 	_flash = maxf(_flash - dt * 6.0, 0.0)
-	_model.mat.set_shader_parameter("flash", _flash * 0.7)
+	if _flash != _flash_set:
+		_flash_set = _flash
+		_model.mat.set_shader_parameter("flash", _flash * 0.7)
 	if not alive:
 		respawn -= dt
 		if respawn <= 0.0 and not b.over:
@@ -181,7 +185,8 @@ func tick(dt: float) -> void:
 	_pending = _pending.filter(func(p: Dictionary) -> bool: return p["t"] > 0.0)
 	var want := Vector3.ZERO
 	if not b.over:
-		want = b.world.screen_dir(move) * float(stats["speed"])
+		chill = maxf(chill - dt, 0.0)
+		want = b.world.screen_dir(move) * float(stats["speed"]) * (0.6 if chill > 0.0 else 1.0)
 		if move != Vector2.ZERO:
 			_idle = 0.0
 		else:
@@ -192,6 +197,7 @@ func tick(dt: float) -> void:
 	traveled += _vel.length() * dt
 	position.x = clampf(position.x + _vel.x * dt, BOUNDS.position.x, BOUNDS.end.x)
 	position.z = clampf(position.z + _vel.z * dt, BOUNDS.position.y, BOUNDS.end.y)
+	_collide()
 	# Surun ustunden otomatik ziplama: oyuncu kapi aramak zorunda kalmaz.
 	var near := clampf(1.0 - absf(position.z) / 1.5, 0.0, 1.0)
 	position.y = 0.0 if b.wall.broken else smoothstep(0.0, 1.0, near) * 2.0
@@ -211,6 +217,34 @@ func _assist() -> Vector3:
 	d.y = 0
 	var gap := d.length() - e.radius - 1.3
 	return d.normalized() * float(stats["speed"]) * clampf(gap * 2.0, 0.0, 0.85)
+
+
+## Kule, ev, kaya gibi kati cisimlerin icine girmez; kenarindan kayar.
+func _collide() -> void:
+	for g in b.enemies.big():
+		# Dev ve patronlarin govdesinden iceri girme.
+		var dg := position - g.pos
+		dg.y = 0.0
+		var rg := g.radius * 0.8 + 0.35
+		if dg.length_squared() < rg * rg:
+			var lg := dg.length()
+			position += (dg / lg if lg > 0.001 else Vector3(0, 0, 1)) * minf(rg - lg, 0.12)
+	for s: Vector3 in b.world.solids:
+		var dx := position.x - s.x
+		var dz := position.z - s.y
+		var r := s.z + 0.35
+		var d2 := dx * dx + dz * dz
+		if d2 >= r * r:
+			continue
+		var d := sqrt(d2)
+		var n := Vector3(dx / d, 0, dz / d) if d > 0.001 else Vector3(0, 0, 1)
+		var push := minf(r - d, 0.3)
+		position += n * push
+		# Tam karsidan carpinca takilip kalmasin: yana dogru kaydir.
+		var into := -_vel.dot(n)
+		if into > 0.5:
+			var side := Vector3(-n.z, 0, n.x)
+			position += side * (1.0 if _vel.dot(side) >= 0.0 else -1.0) * into * 0.012
 
 
 func _later(t: float, f: Callable) -> void:
@@ -283,7 +317,7 @@ func _special() -> bool:
 					b.fx.slash(position + Vector3.UP * 0.8, 0.0, r, 7.0, Color("9fd0ff"))
 					b.world.shake(0.15)
 					for e in b.enemies.within(position, r):
-						b.enemies.hurt(e, dmg / 2.0, position)
+						b.enemies.hurt(e, dmg / 2.0, position, false, true)
 						e.stun = maxf(e.stun, 0.5))
 			_later(0.6, func() -> void: b.fx.wave(position, r + 0.8, Color("ffe9a8")))
 		"starfall":

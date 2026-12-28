@@ -8,6 +8,7 @@ var levels: Dictionary
 var powers: Dictionary
 var items: Dictionary
 var talents: Dictionary
+var modes: Dictionary
 var show_fps := false
 
 
@@ -19,6 +20,7 @@ func _ready() -> void:
 	powers = _load("powers")
 	items = _load("items")
 	talents = _load("talents")
+	modes = _load("modes")
 	var strings := _load("strings")
 	for lang: String in strings:
 		var t := Translation.new()

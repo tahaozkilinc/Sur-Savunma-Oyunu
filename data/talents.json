@@ -1,5 +1,6 @@
 {
   "xp_base": 60, "xp_step": 40,
+  "per_level": {"mul": {"tower_damage": 0.035, "wall_hp": 0.02}},
   "xp_reward": {"per_kill": 0.4, "win": 40, "per_star": 10},
   "branches": [
     {"id": "hero", "color": "e8573f", "nodes": [

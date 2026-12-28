@@ -18,7 +18,7 @@
     "model": "mage", "color": "9a5cf0",
     "attack": "orb", "special": "starfall",
     "stats": {
-      "hp": 85, "damage": 13, "attack_interval": 0.8, "range": 6.6, "splash": 1.5,
+      "hp": 85, "damage": 14, "attack_interval": 0.8, "range": 6.6, "splash": 1.5,
       "speed": 6.5, "pickup_radius": 2.4, "armor": 0.0, "shots": 1,
       "special_need": 34, "special_radius": 2.2, "special_power": 1.7, "special_count": 5
     },
@@ -32,7 +32,7 @@
     "model": "ranger", "color": "3db36c",
     "attack": "arrow", "special": "volley",
     "stats": {
-      "hp": 115, "damage": 14, "attack_interval": 0.4, "range": 7.8, "crit": 0.12,
+      "hp": 115, "damage": 13, "attack_interval": 0.4, "range": 7.8, "crit": 0.12,
       "speed": 7.4, "pickup_radius": 2.1, "armor": 0.0, "shots": 2,
       "special_need": 34, "special_power": 1.8, "special_count": 9
     },
@@ -54,5 +54,5 @@
     "cost_base": 20, "cost_growth": 1.32,
     "per_level": {"hp": 0.10, "damage": 0.09, "speed": 0.025, "pickup_radius": 0.08}
   },
-  "rewards": {"per_kill": 0.25, "win": 40, "per_star": 15}
+  "rewards": {"per_stage": 0.04, "per_kill": 0.25, "win": 40, "per_star": 15}
 }

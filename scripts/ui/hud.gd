@@ -22,6 +22,7 @@ var _wave_shown := -1
 var special: SpecialButton
 var _xp: XpBar
 var _picking := false
+var _boss: BossBar
 
 
 func _ready() -> void:
@@ -67,6 +68,11 @@ func _ready() -> void:
 	_xp.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_xp.position = Vector2(-190, top + 70)
 	_root.add_child(_xp)
+	_boss = BossBar.new()
+	_boss.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss.position = Vector2(-330, top + 128)
+	_boss.visible = false
+	_root.add_child(_boss)
 	special = SpecialButton.new()
 	_root.add_child(special)
 	_fps = label("", 34)
@@ -148,10 +154,11 @@ func tick(dt: float) -> void:
 	special.position = _root.size - Vector2(158, 230)
 	special.tick(b.hero, dt)
 	_xp.tick(b)
+	_boss.tick(b.enemies.boss)
 	_hurt = maxf(_hurt - dt * 2.5, 0.0)
 	if b.wave != _wave_shown:
 		_wave_shown = b.wave
-		_wave.text = "%s %d/%d" % [tr("WAVE"), b.wave, b.wave_count()] if b.wave > 0 else ""
+		_wave.text = "" if b.wave < 1 else ("%s %d" % [tr("WAVE"), b.wave] if b.level["mode"] == "endless" else "%s %d/%d" % [tr("WAVE"), b.wave, b.wave_count()])
 	if GameData.show_fps:
 		# "is": oyunun islemci suresi. FPS dusuk, is kucukse sorun ekran kartidir.
 		_fps.text = "%d FPS  is %.1f ms  %d%%  %d cizim" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
@@ -308,9 +315,12 @@ func show_result(won: bool, stars: int, gain: Dictionary) -> void:
 	var row := StarRow.new()
 	row.stars = stars
 	row.custom_minimum_size = Vector2(760, 210)
-	if won:
+	var endless: bool = b.level["mode"] == "endless"
+	if stars > 0:
 		v.add_child(row)
-	_title(v, tr("WIN" if won else "LOSE"))
+	_title(v, tr("ENDLESS_OVER") % maxi(b.wave - 1, 0) if endless else tr("WIN" if won else "LOSE"))
+	if gain["record"]:
+		_title(v, tr("NEW_BEST"), 50)
 	_title(v, "%d:%02d   |   %s %d   |   %s %d%%" % [int(b.time) / 60, int(b.time) % 60,
 		tr("STAT_KILLS"), b.kills, tr("STAT_WALL"), roundi(b.wall.hp / b.wall.max_hp * 100)], 38)
 	var rw := HBoxContainer.new()
@@ -325,6 +335,14 @@ func show_result(won: bool, stars: int, gain: Dictionary) -> void:
 	for k: String in gain["loot"]:
 		var col := Color(GameData.items["colors"][SaveData.rarity(k)])
 		_reward(rw, UiKit.badge(SaveData.item_cfg(k)["icon"], 96, col), tr("I_" + k.get_slice(":", 0)), col.darkened(0.3))
+	if Stage.pick["mode"] == "campaign" and won and not Stage.pick["hard"] and int(Stage.pick["n"]) < Stage.count():
+		var nb := button(tr("NEXT_STAGE"), UiKit.YELLOW)
+		nb.pressed.connect(func() -> void:
+			Stage.pick["n"] = int(Stage.pick["n"]) + 1
+			SaveData.last = Stage.pick["n"]
+			SaveData.store()
+			_restart())
+		v.add_child(nb)
 	var bt := button(tr("AGAIN"), UiKit.GREEN)
 	bt.pressed.connect(_restart)
 	v.add_child(bt)
@@ -404,6 +422,102 @@ func show_powers(list: Array[String]) -> void:
 			dim.queue_free()
 			get_tree().paused = false
 			b.take_power(id))
+
+
+## Bolum basi: adi, varsa hikaye ve yeni gelen dusman ya da kule.
+func intro() -> void:
+	var lv := b.level
+	if lv.has("tutorial") or b.bot or "--bot" in " ".join(OS.get_cmdline_user_args()):
+		return
+	var n := int(lv["n"])
+	var title := tr("M_" + lv["mode"])
+	var fresh := ""
+	var story := ""
+	if lv["mode"] == "campaign":
+		title = "%s %d: %s" % [tr("STAGE"), n, tr("L%d" % n)]
+		if not Stage.pick["hard"] and not SaveData.beaten(n):
+			fresh = GameData.levels["campaign"][n - 1].get("new", "")
+			if (n - 1) % int(GameData.levels["region_size"]) == 0:
+				story = tr("ST_" + lv["region"])
+			elif fresh.begins_with("boss"):
+				story = tr("ST_" + fresh)
+	if story == "" and fresh == "" and (lv["rules"] as Array).is_empty():
+		var c := UiKit.text(title, 62, Color.WHITE, 18)
+		c.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		c.position.y = 330
+		_root.add_child(c)
+		var tw := c.create_tween()
+		tw.tween_interval(2.0)
+		tw.tween_property(c, "modulate:a", 0.0, 0.5)
+		tw.tween_callback(c.queue_free)
+		return
+	_picking = true
+	get_tree().paused = true
+	var v := _panel()
+	_title(v, title, 60)
+	if story:
+		var l := UiKit.wrap(UiKit.text(story, 40, Color("6b5346")), true)
+		l.custom_minimum_size.x = 760
+		v.add_child(l)
+	if fresh:
+		var card := UiKit.card(UiKit.SAND, 34, 8)
+		v.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 26)
+		card.add_child(row)
+		row.add_child(ModelView.make(fresh + ("_1" if fresh.ends_with("_tower") else ""), 230))
+		var tx := VBoxContainer.new()
+		tx.alignment = BoxContainer.ALIGNMENT_CENTER
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(tx)
+		tx.add_child(UiKit.text(tr("NEW_TAG"), 34, Color("e8573f")))
+		tx.add_child(UiKit.text(tr("N_" + fresh), 54))
+		var d := tr("ND_" + fresh)
+		if d != "" and d != "ND_" + fresh:
+			tx.add_child(UiKit.wrap(UiKit.text(d, 36, Color("7a5f55"))))
+	for r: String in lv["rules"]:
+		var rw := HBoxContainer.new()
+		rw.add_theme_constant_override("separation", 22)
+		rw.add_child(UiKit.badge(GameData.modes["mutators"][r]["icon"], 104, UiKit.PURPLE))
+		var t := UiKit.wrap(UiKit.text(tr("MU_" + r), 38))
+		t.custom_minimum_size.x = 620
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rw.add_child(t)
+		v.add_child(rw)
+	var go := button(tr("BATTLE"), UiKit.YELLOW)
+	go.pressed.connect(func() -> void:
+		_picking = false
+		get_tree().paused = false
+		(v.get_meta("dim") as Node).queue_free())
+	v.add_child(go)
+
+
+## Patronun ekranin ustundeki can cubugu.
+class BossBar:
+	extends Control
+	var _k := -1
+	var _id := ""
+
+	func tick(e: EnemySystem.Enemy) -> void:
+		visible = e != null
+		if e == null:
+			return
+		var k := ceili(200.0 * maxf(e.hp, 0.0) / e.max_hp)
+		if k != _k or _id != e.type:
+			_k = k
+			_id = e.type
+			queue_redraw()
+
+	func _draw() -> void:
+		draw_style_box(Hud.box(UiKit.INK, 18), Rect2(0, 40, 660, 40))
+		if _k > 3:
+			draw_style_box(Hud.box(Color("e8412e"), 13), Rect2(6, 46, 648.0 * _k / 200.0, 28))
+		var f := Hud.bold_font()
+		var t := tr("N_" + _id)
+		var o := Vector2(330 - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x / 2, 34)
+		draw_string_outline(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 12, UiKit.INK)
+		draw_string(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("ffd9c2"))
 
 
 class XpBar:

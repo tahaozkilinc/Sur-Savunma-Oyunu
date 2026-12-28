@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://models/frost_tower_3_base.res" id="1_s67dc"]
+[ext_resource type="ArrayMesh" path="res://models/frost_tower_3_head.res" id="2_c4aii"]
+
+[node name="FrostTower3" type="Node3D"]
+
+[node name="Base" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_s67dc")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.42, 0)
+mesh = ExtResource("2_c4aii")

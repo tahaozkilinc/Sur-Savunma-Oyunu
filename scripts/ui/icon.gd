@@ -155,6 +155,45 @@ static func paint(ci: CanvasItem, icon: String, c: Vector2, r: float, col := Col
 		"lock":
 			ci.draw_arc(c + Vector2(0, -0.2) * r, r * 0.38, PI, TAU, 16, col, w, true)
 			_poly(ci, c, r, col, [-0.6, -0.15, 0.6, -0.15, 0.6, 0.75, -0.6, 0.75])
+		"moon":
+			var mp := []
+			for i in 19:   # dis yay
+				var a := deg_to_rad(40.0 + i * 280.0 / 18.0)
+				mp.append_array([cos(a) * 0.86, sin(a) * 0.86])
+			for i in 13:   # ic yay, geri doner
+				var a := deg_to_rad(286.0 - i * 212.0 / 12.0)
+				mp.append_array([0.44 + cos(a) * 0.6, sin(a) * 0.6])
+			_poly(ci, c, r, col, mp)
+		"sun":
+			_disc(ci, c, r * 0.5, col)
+			for i in 8:
+				var d := Vector2.from_angle(i * PI / 4)
+				ci.draw_line(c + d * r * 0.66, c + d * r * 0.95, col, w, true)
+		"skull":
+			_disc(ci, c + Vector2(0, -0.15) * r, r * 0.72, col)
+			_poly(ci, c, r, col, [-0.4, 0.3, 0.4, 0.3, 0.36, 0.85, -0.36, 0.85])
+			for s: float in [-1.0, 1.0]:
+				_disc(ci, c + Vector2(s * 0.28, -0.1) * r, r * 0.2, cut)
+			_poly(ci, c, r, cut, [0, 0.14, 0.1, 0.34, -0.1, 0.34])
+		"gift":
+			_poly(ci, c, r, col, [-0.85, -0.35, 0.85, -0.35, 0.85, 0.02, 0.7, 0.02, 0.7, 0.85, -0.7, 0.85, -0.7, 0.02, -0.85, 0.02])
+			ci.draw_line(c + Vector2(0, -0.35) * r, c + Vector2(0, 0.85) * r, cut, w * 1.2)
+			for s: float in [-1.0, 1.0]:
+				ci.draw_arc(c + Vector2(s * 0.3, -0.6) * r, r * 0.24, 0, TAU, 16, col, w * 0.8, true)
+		"chest":
+			_poly(ci, c, r, col, [-0.85, -0.05, -0.8, -0.5, -0.5, -0.72, 0.5, -0.72, 0.8, -0.5, 0.85, -0.05])
+			_poly(ci, c, r, col, [-0.85, 0.08, 0.85, 0.08, 0.8, 0.75, -0.8, 0.75])
+			_poly(ci, c, r, cut, [-0.17, -0.12, 0.17, -0.12, 0.17, 0.32, -0.17, 0.32])
+		"map":
+			_poly(ci, c, r, col, [-0.88, -0.6, -0.32, -0.8, -0.32, 0.6, -0.88, 0.8])
+			_poly(ci, c, r, col, [-0.24, -0.8, 0.24, -0.6, 0.24, 0.8, -0.24, 0.6])
+			_poly(ci, c, r, col, [0.32, -0.6, 0.88, -0.8, 0.88, 0.6, 0.32, 0.8])
+		"trophy":
+			_poly(ci, c, r, col, [-0.5, -0.8, 0.5, -0.8, 0.44, -0.1, 0.14, 0.22, 0.14, 0.5, 0.45, 0.62, 0.45, 0.85, -0.45, 0.85, -0.45, 0.62, -0.14, 0.5, -0.14, 0.22, -0.44, -0.1])
+			for s: float in [-1.0, 1.0]:
+				ci.draw_arc(c + Vector2(s * 0.52, -0.45) * r, r * 0.26, 0, TAU, 16, col, w * 0.7, true)
+		"check":
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-0.7, 0.05) * r, c + Vector2(-0.2, 0.55) * r, c + Vector2(0.75, -0.5) * r]), col, w * 1.5, true)
 		"left":
 			_poly(ci, c, r, col, [0.4, -0.75, 0.4, 0.75, -0.55, 0])
 		"right":

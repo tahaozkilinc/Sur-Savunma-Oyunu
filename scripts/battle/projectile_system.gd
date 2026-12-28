@@ -16,6 +16,9 @@ class Shot:
 	var crit := false
 	var main := false   # kahramanin normal vurusu: ozel gucu doldurur
 	var done := false
+	var land: Callable       # hedefsiz atis: varinca calisir
+	var total := 0.0         # kavisli ucus icin toplam yol
+	var slow := 0.0
 
 var b: Battle
 var list: Array[Shot] = []
@@ -23,11 +26,11 @@ var _pools := {}
 
 
 func _ready() -> void:
-	for id: String in ["arrow", "magic_orb", "light_arrow"]:
-		_pools[id] = InstPool.create(self, GameData.model_mesh(id), 90, false, false, id == "arrow")
+	for id: String in ["arrow", "magic_orb", "light_arrow", "bomb", "rock_shot", "ice_shard"]:
+		_pools[id] = InstPool.create(self, GameData.model_mesh(id), 90, false, false, false)
 
 
-func fire(kind: String, from: Vector3, target: EnemySystem.Enemy, dmg: float, speed := 22.0, splash := 0.0, crit := false, main := false) -> void:
+func fire(kind: String, from: Vector3, target: EnemySystem.Enemy, dmg: float, speed := 22.0, splash := 0.0, crit := false, main := false, slow := 0.0) -> void:
 	var s := Shot.new()
 	s.kind = kind
 	s.p = from
@@ -40,6 +43,21 @@ func fire(kind: String, from: Vector3, target: EnemySystem.Enemy, dmg: float, sp
 	s.main = main
 	s.last = target.pos + Vector3.UP * target.height * 0.55
 	s.dir = (s.last - from).normalized()
+	s.slow = slow
+	if kind == "bomb":
+		s.total = s.last.distance_to(from)
+	list.append(s)
+
+
+## Bir noktaya kavisle atilan tas.
+func lob(kind: String, from: Vector3, to: Vector3, land: Callable) -> void:
+	var s := Shot.new()
+	s.kind = kind
+	s.p = from
+	s.last = to
+	s.speed = 11.0
+	s.total = to.distance_to(from)
+	s.land = land
 	list.append(s)
 
 
@@ -47,19 +65,27 @@ func tick(dt: float) -> void:
 	for id: String in _pools:
 		(_pools[id] as InstPool).begin()
 	for s in list:
-		if not s.target.dead:
+		if s.target and not s.target.dead:
 			s.last = s.target.pos + Vector3.UP * s.target.height * 0.55
 		var to := s.last - s.p
 		var step := s.speed * dt
 		if to.length() <= step + 0.2:
 			s.done = true
+			if s.target == null:
+				if not b.over:
+					s.land.call()
+				continue
 			if s.splash > 0.0:
-				b.fx.wave(s.last, s.splash + 0.5, Color(0.55, 0.75, 1.0))
+				b.fx.wave(s.last, s.splash + 0.5, Color(1.0, 0.6, 0.25) if s.kind == "bomb" else Color(0.55, 0.75, 1.0))
+				if s.kind == "bomb":
+					b.fx.puff(s.last, 4, 1.2, Color("8a7a80"))
 				b.fx.spark(s.last, 1.8)
 				b.world.shake(0.04)
 				var hit := b.enemies.within(s.last, s.splash)
 				for e in hit:
-					b.enemies.hurt(e, s.dmg, s.from, s.crit)
+					b.enemies.hurt(e, s.dmg, s.from, s.crit, s.kind == "bomb")
+					if s.slow > 0.0:
+						e.slow = maxf(e.slow, s.slow)
 				if s.main:
 					b.hero.on_hit(hit, s.dmg)
 			else:
@@ -74,7 +100,10 @@ func tick(dt: float) -> void:
 		elif s.kind == "light_arrow":
 			b.world.glow(s.p, 0.45)
 		# Modelin onu +Z.
-		(_pools[s.kind] as InstPool).add(Transform3D(Basis.looking_at(s.dir, Vector3.UP if absf(s.dir.y) < 0.98 else Vector3.RIGHT, true), s.p))
+		var at := s.p
+		if s.total > 0.0:
+			at.y += sin(PI * clampf(s.last.distance_to(s.p) / s.total, 0.0, 1.0)) * s.total * 0.22
+		(_pools[s.kind] as InstPool).add(Transform3D(Basis.looking_at(s.dir, Vector3.UP if absf(s.dir.y) < 0.98 else Vector3.RIGHT, true), at))
 	for id: String in _pools:
 		(_pools[id] as InstPool).end()
 	list = list.filter(func(s: Shot) -> bool: return not s.done)

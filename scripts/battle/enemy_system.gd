@@ -27,7 +27,16 @@ class Enemy:
 	var scale := 1.0
 	var damage := 1.0
 	var slow := 0.0
+	var lane_now := 0.0
+	var armor := 0.0
+	var ranged := 0.0
+	var acts: Array[Dictionary] = []   # patron yetenekleri: {cfg, t}
+	var rush := 0.0
+	var tell := 0.0          # yer sarsintisi oncesi uyari suresi
+	var tell_cfg: Dictionary
+	var mul := 1.0
 
+const CAP := 170
 const COLS := 7
 const ROWS := 4
 const GAP := 0.95
@@ -43,19 +52,35 @@ var _hero := Vector3.ZERO
 var _fight := false
 var _tint := false
 var _turn_k := 0.0
+var _big: Array[Enemy] = []   # kucukler bunlarin cevresinden dolasir
+var boss: Enemy
 
 
 func _ready() -> void:
 	_slots.resize(COLS * ROWS)
-	for id: String in GameData.enemies:
-		_pools[id] = InstPool.create(self, GameData.model_mesh(GameData.enemies[id]["model"]), 160, false, true)
+
+
+func big() -> Array[Enemy]:
+	return _big
+
+
+func prewarm(kinds: Array[String]) -> void:
+	for id in kinds:
+		_pool(id)
+
+
+func _pool(id: String) -> InstPool:
+	if not _pools.has(id):
+		var one: bool = GameData.enemies[id].get("boss", false)
+		_pools[id] = InstPool.create(self, GameData.model_mesh(GameData.enemies[id]["model"]), 6 if one else CAP, false, true)
+	return _pools[id]
 
 
 func alive_count() -> int:
 	return list.size()
 
 
-func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> void:
+func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> Enemy:
 	var e := Enemy.new()
 	e.cfg = GameData.enemies[type]
 	e.type = type
@@ -64,19 +89,34 @@ func spawn(type: String, path: String, at: float, hp_mul := 1.0) -> void:
 	e.dist = e.length * at
 	_spawned += 1
 	e.radius = float(e.cfg["radius"])
-	e.speed = float(e.cfg["speed"])
-	e.scale = float(e.cfg["scale"])
-	e.damage = float(e.cfg["damage"])
+	e.speed = float(e.cfg["speed"]) * float(b.level["speed"])
+	e.scale = float(e.cfg["scale"]) * float(b.level["scale"])
+	e.damage = float(e.cfg["damage"]) * float(b.level["damage"])
+	e.armor = float(e.cfg.get("armor", 0.0))
+	e.ranged = float(e.cfg.get("ranged", 0.0))
+	e.mul = hp_mul
+	for a: Dictionary in e.cfg.get("abilities", []):
+		e.acts.append({"cfg": a, "t": float(a["every"]) * randf_range(0.5, 0.8)})
+	if e.cfg.has("heal"):
+		e.acts.append({"cfg": {"do": "heal", "every": e.cfg["heal_every"]}, "t": 1.5})
 	# Ikili sira halinde yuru.
 	e.lane = (0.52 if _spawned % 2 else -0.52) + randf_range(-0.1, 0.1)
-	if e.radius > 0.7:
+	if e.speed > 2.0:
+		e.lane *= 2.2   # hizlilar yolun kenarindan gecer
+	if e.radius > 0.7 or e.cfg.has("heal"):
 		e.lane = 0.0
+	e.lane_now = e.lane
 	e.max_hp = float(e.cfg["hp"]) * hp_mul
 	e.hp = e.max_hp
 	e.height = float(e.cfg["height"])
 	e.phase = randf() * TAU
 	e.pos = _path_pos(e)
 	list.append(e)
+	if e.radius > 0.7:
+		_big.append(e)
+	if e.cfg.get("boss", false):
+		boss = e
+	return e
 
 
 func _path_pos(e: Enemy) -> Vector3:
@@ -84,7 +124,7 @@ func _path_pos(e: Enemy) -> Vector3:
 	var i := int(f)
 	var p := e.path[i]
 	var d := e.path[i + 1] - p
-	return p + d * (f - i) + Vector3(-d.z, 0, d.x) * (e.lane / STEP)
+	return p + d * (f - i) + Vector3(-d.z, 0, d.x) * (e.lane_now / STEP)
 
 
 ## Yol egrisi bir kez orneklenir, her karede egri hesabi yapilmaz.
@@ -148,9 +188,11 @@ func nearest_many(from: Vector3, radius: float, count: int) -> Array[Enemy]:
 	return out
 
 
-func hurt(e: Enemy, dmg: float, from: Vector3, crit := false) -> void:
+func hurt(e: Enemy, dmg: float, from: Vector3, crit := false, pierce := false) -> void:
 	if e.dead:
 		return
+	if e.armor > 0.0 and not pierce:
+		dmg *= 1.0 - e.armor
 	e.hp -= dmg
 	e.flash = 1.0
 	var c := e.pos + Vector3.UP * e.height * 0.6
@@ -164,12 +206,26 @@ func _die(e: Enemy, from: Vector3) -> void:
 	e.dead = true
 	if e.slot >= 0:
 		_slots[e.slot] = null
+	_big.erase(e)
+	if boss == e:
+		boss = null
 	b.on_kill(e)
 	var big := e.radius > 0.7
 	b.fx.burst(e.pos + Vector3.UP * 0.4, Color("e0402f"), 22 if big else 7, 1.5 if big else 1.0)
 	b.fx.puff(e.pos + Vector3.UP * 0.4, 7 if big else 3, 1.7 if big else 0.9, Color("ffd9c2"))
 	b.fx.spark(e.pos + Vector3.UP * 0.7, 2.6 if big else 1.5)
 	b.world.shake(float(e.cfg["shake"]))
+	if e.cfg.has("explode") and e.cd < 50.0:
+		_explode(e, false)
+	if e.cfg.has("split"):
+		for i in int(e.cfg["split"][1]):
+			var c := spawn(e.cfg["split"][0], "main", 0.0, e.mul)
+			c.path = e.path
+			c.length = e.length
+			c.dist = clampf(e.dist - 0.9 + i * 0.6, 0.0, e.length)
+			c.lane = -0.9 + i * 0.6
+			c.lane_now = c.lane
+			c.pos = e.pos + Vector3(c.lane, 0, 0.4 * (i % 2))
 	b.coins.drop(e.pos, b.bonus_gold(int(e.cfg["gold"])), (e.pos - from).normalized())
 
 
@@ -183,7 +239,13 @@ func tick(dt: float) -> void:
 	for e in list:
 		if e.dead:
 			continue
+		if not e.acts.is_empty() and not b.over:
+			_abilities(e, dt)
+			if e.dead:
+				continue
 		_move(e, dt)
+		if e.dead:
+			continue
 		_draw_enemy(e, dt)
 	for id: String in _pools:
 		(_pools[id] as InstPool).end()
@@ -196,6 +258,11 @@ func _move(e: Enemy, dt: float) -> void:
 		e.stun -= dt
 		return
 	var speed := e.speed
+	if e.tell > 0.0:
+		return
+	if e.rush > 0.0:
+		e.rush -= dt
+		speed = e.speed * 4.5
 	if e.slow > 0.0:
 		e.slow -= dt
 		speed *= 0.5
@@ -212,10 +279,26 @@ func _move(e: Enemy, dt: float) -> void:
 		face = to_hero
 		if e.cd <= 0.0:
 			_strike(e)
+			if e.cfg.has("explode"):
+				_explode(e, true)
+				return
 			b.hero.hurt(e.damage, e)
+			if e.cfg.has("chill"):
+				b.hero.chill = float(e.cfg["chill"])
+			if e.dead:
+				return
 	elif b.wall.broken:
 		target = e.pos + Vector3(-e.pos.x * 0.15, 0, -2)
+	elif e.ranged > 0.0 and e.dist >= e.length - e.ranged and e.slot < 0:
+		moving = false
+		face = Vector3(-e.pos.x * 0.3, 0, -e.pos.z)
+		if e.cd <= 0.0 and not b.over:
+			_strike(e)
+			var x := clampf(e.pos.x * 0.6, -4.0, 4.0)
+			var d := e.damage
+			b.shots.lob("rock_shot", e.pos + Vector3.UP * 1.2, Vector3(x, 0.9, 0.3), func() -> void: b.wall.hurt(d, x))
 	elif e.dist < e.length - 0.5:
+		_steer(e, dt)
 		e.dist += speed * dt
 		target = _path_pos(e)
 	else:
@@ -230,6 +313,9 @@ func _move(e: Enemy, dt: float) -> void:
 			face = Vector3(0, 0, -1)
 			if e.slot >= 0 and e.slot < COLS and e.cd <= 0.0 and not b.over:
 				_strike(e)
+				if e.cfg.has("explode"):
+					_explode(e, true)
+					return
 				b.wall.hurt(e.damage, e.pos.x)
 	if moving:
 		var step := target - e.pos
@@ -263,7 +349,14 @@ func _draw_enemy(e: Enemy, dt: float) -> void:
 	e.flash = maxf(e.flash - dt * 7.0, 0.0)
 	e.lunge = maxf(e.lunge - dt * 4.0, 0.0)
 	b.world.blob(e.pos, e.radius * 1.06)
-	var pool: InstPool = _pools[e.type]
+	if e.tell > 0.0:
+		# Yer sarsintisi uyarisi: buyuyen kizil halka.
+		e.tell -= dt
+		var r := float(e.tell_cfg["radius"])
+		b.world.warn(e.pos, r * (1.0 - clampf(e.tell, 0.0, 1.0) * 0.55))
+		if e.tell <= 0.0:
+			_stomp(e, r)
+	var pool := _pool(e.type)
 	var c := cos(e.yaw) * e.scale
 	var s := sin(e.yaw) * e.scale
 	var i := pool.add(Transform3D(Vector3(c, 0, -s), Vector3(0, e.scale, 0), Vector3(s, 0, c), e.pos))
@@ -271,3 +364,94 @@ func _draw_enemy(e: Enemy, dt: float) -> void:
 		pool.multimesh.set_instance_custom_data(i, Color(e.flash * 0.85, fmod(e.phase, TAU), e.lunge, 1.0))
 		if _tint:
 			pool.multimesh.set_instance_color(i, Color(0.55, 0.85, 1.6) if e.slow > 0.0 else Color.WHITE)
+
+
+## Kucuk askerler onlerindeki devin icinden gecmez, yanindan dolasir.
+func _steer(e: Enemy, dt: float) -> void:
+	var want := e.lane
+	if e.radius <= 0.7:
+		for g in _big:
+			if g.path == e.path and absf(g.dist - e.dist) < g.radius + 1.4:
+				want = (g.radius + 0.55) * (1.0 if e.lane >= 0.0 else -1.0)
+				break
+	if e.lane_now != want:
+		e.lane_now = move_toward(e.lane_now, want, dt * 1.6)
+
+
+func _explode(e: Enemy, at_target: bool) -> void:
+	e.cd = 99.0   # ikinci kez patlamasin
+	var r := float(e.cfg["explode"])
+	b.fx.wave(e.pos, r + 0.4, Color(1.0, 0.55, 0.2))
+	b.fx.puff(e.pos + Vector3.UP * 0.5, 6, 1.6, Color("6b5a66"))
+	b.world.shake(0.25)
+	if at_target:
+		if e.pos.z < 3.4:
+			b.wall.hurt(e.damage, e.pos.x)
+		if b.hero.alive and b.hero.position.distance_to(e.pos) < r:
+			b.hero.hurt(e.damage * 0.7)
+		e.hp = 0.0
+		_die(e, e.pos + Vector3.BACK)
+	else:
+		for o in within(e.pos, r):
+			if o != e:
+				hurt(o, minf(e.max_hp * 1.2, o.max_hp * 0.6), e.pos, false, true)
+
+
+func _abilities(e: Enemy, dt: float) -> void:
+	if e.stun > 0.0 or e.tell > 0.0:
+		return
+	for a in e.acts:
+		a["t"] -= dt
+		if a["t"] > 0.0:
+			continue
+		var c: Dictionary = a["cfg"]
+		a["t"] = float(c["every"])
+		match c["do"]:
+			"heal":
+				var any := false
+				for o in within(e.pos, float(e.cfg["heal_radius"])):
+					if o != e and o.hp < o.max_hp and not o.cfg.get("boss", false):
+						o.hp = minf(o.hp + o.max_hp * float(e.cfg["heal"]), o.max_hp)
+						b.fx.spark(o.pos + Vector3.UP * o.height, 0.8)
+						any = true
+				if any:
+					b.fx.wave(e.pos, float(e.cfg["heal_radius"]), Color(0.45, 1.0, 0.55))
+			"summon":
+				if list.size() > CAP - 20:
+					continue
+				b.fx.wave(e.pos, 3.0, Color("b06aff"))
+				for i in int(c["count"]):
+					var s := spawn(c["type"], "main", 0.0, e.mul)
+					s.path = e.path
+					s.length = e.length
+					s.dist = clampf(e.dist + 1.2 + (i / 2) * 0.8, 0.0, e.length)
+					s.pos = _path_pos(s)
+					b.fx.puff(s.pos + Vector3.UP * 0.4, 2, 1.0, Color("c9a6ff"))
+			"stomp":
+				if b.hero.alive and b.hero.position.distance_to(e.pos) < float(c["radius"]) + 1.0:
+					e.tell = 1.0
+					e.tell_cfg = c
+					return
+				a["t"] = 0.5
+			"charge":
+				if e.dist < e.length - 4.0:
+					e.rush = float(c["time"])
+					b.fx.text(e.pos + Vector3.UP * e.height, tr("BOSS_CHARGE"), Color("ffb02e"), 60)
+					b.world.shake(0.3)
+			"freeze":
+				for t in b.towers:
+					t.frozen = float(c["time"])
+					b.fx.text(t.position + Vector3.UP * 3.6, tr("FROZEN"), Color("9fe6ff"), 46)
+				if b.towers.is_empty():
+					a["t"] = 2.0
+
+
+func _stomp(e: Enemy, r: float) -> void:
+	b.world.shake(0.55)
+	b.fx.wave(e.pos, r + 0.3, Color(1.0, 0.4, 0.25))
+	b.fx.puff(e.pos + Vector3.UP * 0.2, 9, 1.8, Color("e8d3b0"))
+	e.lunge = 1.0
+	if b.hero.alive and b.hero.position.distance_to(e.pos) < r:
+		b.hero.hurt(float(e.tell_cfg["damage"]) * float(b.level["damage"]))
+		if e.tell_cfg.has("chill"):
+			b.hero.chill = float(e.tell_cfg["chill"])

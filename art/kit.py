@@ -233,6 +233,8 @@ class Model:
                 continue
             if c[3] > 0.9 and c[0] > 0.88 and 0.6 < c[1] < 0.8:
                 o *= 0.45   # ten rengi kararmasin
+            if c[3] < 0.9:
+                o *= 0.6    # metal parlak kalsin
             ca.data[v.index].color = (c[0] * (1 - 0.72 * o), c[1] * (1 - 0.78 * o), c[2] * (1 - 0.62 * o), c[3])
 
     def _rig(self, bones):

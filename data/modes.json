@@ -1,0 +1,43 @@
+{
+  "endless": {
+    "icon": "moon",
+    "color": "5a4fc0",
+    "unlock": 5,
+    "hp": 0.75
+  },
+  "daily": {
+    "icon": "sun",
+    "color": "e8842a",
+    "unlock": 3,
+    "hp": 0.95,
+    "waves": 6,
+    "bonus": {"ember": 90, "items": 1}
+  },
+  "bosses": {
+    "icon": "skull",
+    "color": "c23a48",
+    "unlock": 10,
+    "hp": 0.8,
+    "list": ["clay_captain", "boss_king", "clay_captain", "boss_bull", "boss_ice"],
+    "bonus": {"ember": 60, "items": 1}
+  },
+  "mutators": {
+    "swift_foes": {"icon": "boot", "enemy": {"speed": 1.3, "hp": 0.85}},
+    "giant_foes": {"icon": "heart", "enemy": {"hp": 1.6, "scale": 1.3, "count": 0.65}},
+    "gold_rush": {"icon": "coin", "add": {"gold_bonus": 0.6}, "enemy": {"hp": 1.2}},
+    "glass_blade": {"icon": "sword", "mul": {"damage": 0.7, "hp": -0.4}},
+    "weak_wall": {"icon": "wall", "mul": {"wall_hp": -0.45, "tower_damage": 0.35}},
+    "lantern_night": {"icon": "orb", "mul": {"special_need": -0.55}, "enemy": {"hp": 1.15}},
+    "swarm": {"icon": "swords", "enemy": {"count": 1.5, "hp": 0.7}},
+    "storm": {"icon": "chain", "add": {"chain": 0.3}, "enemy": {"speed": 1.12}}
+  },
+  "gift": {
+    "ember": 35,
+    "items": 1
+  },
+  "chests": {
+    "stars": [10, 20, 30],
+    "ember": [60, 100, 160],
+    "rarity": [1, 2, 3]
+  }
+}

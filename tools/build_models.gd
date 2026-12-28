@@ -34,6 +34,7 @@ func _initialize() -> void:
 	mat = load("res://models/toon_material.tres")
 	only = OS.get_cmdline_user_args()
 	units()
+	enemies()
 	buildings()
 	nature()
 	items()
@@ -133,6 +134,210 @@ func units() -> void:
 	save("archer", {"Body": ar})
 
 
+
+## Testi askerin renk ve teferruat secenekleriyle turetilen hali.
+func _soldier(p: Dictionary) -> MeshKit:
+	var e := MeshKit.new()
+	var c: Color = p["c"]
+	var d: Color = p["d"]
+	var l: Color = p["l"]
+	var band: Color = p.get("band", CREAM)
+	var eye: Color = p.get("eye", EYE)
+	for x: float in [-0.17, 0.17]:
+		e.box(MeshKit.at(x, 0.1, 0.05), Vector3(0.24, 0.2, 0.34), d.darkened(0.25), 0.0)
+	e.lathe(MeshKit.at(0, 0.16, 0), [Vector2(0.2, 0), Vector2(0.42, 0.2), Vector2(0.4, 0.44), Vector2(0.2, 0.6)], 9, c)
+	e.lathe(MeshKit.at(0, 0.36, 0), [Vector2(0.42, 0), Vector2(0.46, 0.02), Vector2(0.45, 0.13), Vector2(0.38, 0.15)], 9, band)
+	e.ball(MeshKit.at(0, 0.93, 0.02), 0.31, l, 9, 5)
+	for s: float in [-1.0, 1.0]:
+		e.box(MeshKit.at(s * 0.12, 0.95, 0.3, Vector3(0, s * 14, s * 14)), Vector3(0.13, 0.1, 0.06), eye, 0.0)
+		e.box(MeshKit.at(s * 0.13, 1.03, 0.31, Vector3(0, s * 14, s * 20)), Vector3(0.18, 0.06, 0.08), d.darkened(0.3), 0.0)
+		e.ball(MeshKit.at(s * 0.45, 0.56, 0.08), 0.13, l, 6, 4)
+	return e
+
+
+func _pot_hat(e: MeshKit, d: Color, band: Color) -> void:
+	e.lathe(MeshKit.at(0, 1.06, 0), [Vector2(0.35, -0.02), Vector2(0.37, 0.05), Vector2(0.28, 0.17), Vector2(0.13, 0.24), Vector2(0.13, 0.32), Vector2(0.2, 0.38), Vector2(0, 0.35)], 9, d)
+	e.lathe(MeshKit.at(0, 1.06, 0), [Vector2(0.36, 0.03), Vector2(0.385, 0.05), Vector2(0.35, 0.1)], 9, band)
+
+
+func _spear(e: MeshKit, tip: Color) -> void:
+	e.box(MeshKit.at(0.46, 0.8, 0.22, Vector3(35, 0, 0)), Vector3(0.08, 0.95, 0.08), WOOD_D, 0.0)
+	e.lathe(MeshKit.at(0.46, 1.17, 0.48, Vector3(35, 0, 0)), [Vector2(0.13, 0), Vector2(0.0, 0.32)], 4, tip, false)
+
+
+func enemies() -> void:
+	var iron := Color(0.62, 0.68, 0.82, 0.8)
+	# Kosucu: sivri kulakli, kucuk ve hafif.
+	var e := _soldier({"c": Color("ff9a3c"), "d": Color("c25a1e"), "l": Color("ffbe6a"), "band": Color("7a3b1c")})
+	for s: float in [-1.0, 1.0]:
+		e.lathe(MeshKit.at(s * 0.2, 1.12, -0.02, Vector3(-20, 0, s * -22)), [Vector2(0.13, 0), Vector2(0.09, 0.22), Vector2(0, 0.48)], 5, Color("c25a1e"))
+		e.lathe(MeshKit.at(s * 0.46, 0.55, 0.16, Vector3(100, 0, 0)), [Vector2(0.07, 0), Vector2(0, 0.42)], 4, iron, false)
+	e.box(MeshKit.at(0, 1.1, 0.24), Vector3(0.62, 0.1, 0.12), Color("e8412e"), 0.0)
+	for i in 2:
+		e.box(MeshKit.at(0.1 - i * 0.2, 1.05, -0.42 - i * 0.05, Vector3(-20, i * 20, 0)), Vector3(0.12, 0.05, 0.42), Color("e8412e"), 0.0)
+	save("clay_runner", {"Body": e})
+	# Kalkanli: govdesini orten kule kalkan.
+	e = _soldier({"c": Color("b84a52"), "d": Color("6e2c3c"), "l": Color("dc6a5c")})
+	e.lathe(MeshKit.at(0, 1.0, 0), [Vector2(0.36, 0), Vector2(0.38, 0.1), Vector2(0.28, 0.3), Vector2(0, 0.42)], 9, iron)
+	e.box(MeshKit.at(0, 1.3, 0), Vector3(0.08, 0.3, 0.6), Color("e8412e"), 0.0)
+	e.box(MeshKit.at(-0.06, 0.66, 0.5, Vector3(-6, 0, 0)), Vector3(0.86, 1.02, 0.1), Color("5d6d94"), 0.05)
+	e.box(MeshKit.at(-0.06, 0.66, 0.55, Vector3(-6, 0, 0)), Vector3(0.66, 0.8, 0.08), iron, 0.03)
+	e.lathe(MeshKit.at(-0.06, 0.68, 0.58, Vector3(84, 0, 0)), [Vector2(0.2, 0), Vector2(0.14, 0.12), Vector2(0, 0.16)], 8, GOLD)
+	save("clay_shield", {"Body": e})
+	# Tasci: sirtinda kup dolusu tas, elinde kaya.
+	e = _soldier({"c": Color("c9803a"), "d": Color("7c4a26"), "l": Color("e8a864"), "band": Color("5f7a3a")})
+	e.lathe(MeshKit.at(0, 1.02, -0.02), [Vector2(0.5, 0), Vector2(0.44, 0.07), Vector2(0.2, 0.2), Vector2(0, 0.24)], 9, Color("5f7a3a"))
+	e.lathe(MeshKit.at(0, 0.5, -0.42, Vector3(-14, 0, 0)), [Vector2(0.2, 0), Vector2(0.3, 0.2), Vector2(0.26, 0.5), Vector2(0.18, 0.48), Vector2(0, 0.42)], 8, WOOD)
+	for q: Vector3 in [Vector3(-0.08, 1.02, -0.52), Vector3(0.1, 1.04, -0.56), Vector3(0.45, 0.78, 0.2)]:
+		e.ball(MeshKit.at(q.x, q.y, q.z), 0.17 if q.z < 0 else 0.22, STONE, 6, 4)
+	save("clay_thrower", {"Body": e})
+	# Fitilli kup: patlayan yuvarlak.
+	e = MeshKit.new()
+	for x: float in [-0.17, 0.17]:
+		e.box(MeshKit.at(x, 0.1, 0.05), Vector3(0.22, 0.2, 0.32), WOOD_D, 0.0)
+	e.ball(MeshKit.at(0, 0.66, 0), 0.52, Color("3b3550"), 11, 7)
+	e.lathe(MeshKit.at(0, 0.56, 0), [Vector2(0.5, 0), Vector2(0.55, 0.02), Vector2(0.55, 0.16), Vector2(0.5, 0.18)], 11, Color("e8412e"))
+	for s: float in [-1.0, 1.0]:
+		e.box(MeshKit.at(s * 0.17, 0.8, 0.46, Vector3(-14, s * 18, s * 18)), Vector3(0.2, 0.13, 0.07), EYE, 0.0)
+	e.lathe(MeshKit.at(0, 1.1, 0), [Vector2(0.2, 0), Vector2(0.22, 0.12), Vector2(0, 0.12)], 8, STONE_D)
+	e.box(MeshKit.at(0.05, 1.32, 0, Vector3(0, 0, -20)), Vector3(0.06, 0.26, 0.06), ROPE, 0.0)
+	e.ball(MeshKit.at(0.1, 1.48, 0), 0.13, Color(1.0, 0.72, 0.25, 0.5), 6, 4)
+	save("clay_bomber", {"Body": e})
+	# Saman: cubbeli, isikli asali.
+	e = MeshKit.new()
+	e.lathe(MeshKit.at(0, 0, 0), [Vector2(0.52, 0), Vector2(0.44, 0.3), Vector2(0.24, 0.85), Vector2(0, 0.9)], 9, Color("6b3a9c"))
+	e.lathe(MeshKit.at(0, 0.02, 0), [Vector2(0.54, 0), Vector2(0.54, 0.1), Vector2(0.48, 0.14)], 9, GOLD_D)
+	e.ball(MeshKit.at(0, 1.02, 0.02), 0.3, Color("d9704e"), 9, 5)
+	e.lathe(MeshKit.at(0, 1.02, -0.03, Vector3(-10, 0, 0)), [Vector2(0.36, 0), Vector2(0.36, 0.12), Vector2(0.22, 0.4), Vector2(0, 0.7)], 8, Color("4f2878"))
+	for s: float in [-1.0, 1.0]:
+		e.box(MeshKit.at(s * 0.12, 1.02, 0.29, Vector3(0, s * 14, s * -10)), Vector3(0.12, 0.09, 0.06), Color(0.5, 1.0, 0.6, 0.5), 0.0)
+		e.ball(MeshKit.at(s * 0.42, 0.66, 0.16), 0.13, Color("d9704e"), 6, 4)
+	e.box(MeshKit.at(0.46, 0.85, 0.2), Vector3(0.08, 1.6, 0.08), WOOD_D, 0.0)
+	e.lathe(MeshKit.at(0.46, 1.6, 0.2), [Vector2(0, 0), Vector2(0.17, 0.2), Vector2(0, 0.46)], 5, Color(0.45, 1.0, 0.55, 0.5), false)
+	save("clay_shaman", {"Body": e})
+	# Ayaz eri: buz mavisi, buz mizrakli.
+	var ice := Color("7cc4ea")
+	var ice_d := Color("3d6fae")
+	var glow := Color(0.7, 0.96, 1.0, 0.5)
+	e = _soldier({"c": ice, "d": ice_d, "l": Color("b4e4f8"), "band": Color("f4fbff"), "eye": Color(1, 1, 1, 0.5)})
+	for i in 5:
+		var a := TAU * i / 5
+		e.lathe(MeshKit.at(sin(a) * 0.2, 1.1, cos(a) * 0.2, Vector3(cos(a) * 22, 0, -sin(a) * 22)), [Vector2(0.11, 0), Vector2(0, 0.42 + 0.12 * (i % 2))], 4, ice_d.lightened(0.2) if i % 2 else glow, false)
+	_spear(e, glow)
+	save("ice_soldier", {"Body": e})
+	# Buzul dev: kirilinca kucuk ayaz erleri cikar.
+	var g := MeshKit.new()
+	for x: float in [-0.34, 0.34]:
+		g.lathe(MeshKit.at(x, 0, 0), [Vector2(0.32, 0), Vector2(0.24, 0.45), Vector2(0, 0.45)], 6, ice_d, false)
+	g.lathe(MeshKit.at(0, 0.34, 0), [Vector2(0.4, 0), Vector2(0.9, 0.55), Vector2(0.8, 1.15), Vector2(0.4, 1.5), Vector2(0, 1.55)], 8, ice, false)
+	g.lathe(MeshKit.at(0, 0.34, 0, Vector3(0, 22, 0)), [Vector2(0.42, 1.38), Vector2(0.64, 1.42), Vector2(0.46, 1.62), Vector2(0, 1.7)], 8, Color("f4fbff"), false)
+	for s: float in [-1.0, 1.0]:
+		g.box(MeshKit.at(s * 0.24, 1.3, 0.72, Vector3(-20, s * 14, s * 14)), Vector3(0.27, 0.16, 0.08), glow, 0.0)
+		g.ball(MeshKit.at(s * 1.0, 0.95, 0.1), 0.3, Color("b4e4f8"), 6, 4)
+		g.ball(MeshKit.at(s * 1.06, 0.55, 0.2), 0.34, ice_d, 6, 4)
+		for i in 3:
+			g.lathe(MeshKit.at(s * (0.45 + i * 0.25), 1.7 - i * 0.22, -0.2, Vector3(-18, 0, s * -(16 + i * 16))), [Vector2(0.17, 0), Vector2(0, 0.62)], 5, glow if i == 1 else Color("b4e4f8"), false)
+	save("ice_golem", {"Body": g})
+	_boss_king()
+	_boss_bull()
+	_boss_ice()
+
+
+## 10. bolum: Kil Kral. Tahtini kiran dev kup, omzunda gurz.
+func _boss_king() -> void:
+	var g := MeshKit.new()
+	var red := Color("b52a3c")
+	for x: float in [-0.42, 0.42]:
+		g.cyl(MeshKit.at(x, 0, 0.05), 0.36, 0.28, 0.5, CLAY_D.darkened(0.3), 8)
+		g.box(MeshKit.at(x, 0.1, 0.2), Vector3(0.56, 0.22, 0.6), GOLD_D, 0.06)
+	g.lathe(MeshKit.at(0, 0.36, 0), [Vector2(0.5, 0), Vector2(1.05, 0.5), Vector2(1.08, 0.9), Vector2(0.86, 1.4), Vector2(0.55, 1.6), Vector2(0, 1.6)], 16, CLAY)
+	g.lathe(MeshKit.at(0, 0.86, 0), [Vector2(1.04, 0), Vector2(1.16, 0.03), Vector2(1.17, 0.24), Vector2(1.08, 0.27)], 16, GOLD)
+	g.box(MeshKit.at(0, 1.0, 1.12), Vector3(0.46, 0.46, 0.16), Color("ffe27a"), 0.08)
+	g.ball(MeshKit.at(0, 1.0, 1.2), 0.15, Color(1.0, 0.35, 0.25, 0.5), 8, 5)
+	g.ball(MeshKit.at(0, 2.12, 0.08), 0.56, CLAY_L, 12, 8)
+	g.lathe(MeshKit.at(0, 1.8, 0.16), [Vector2(0.62, 0.1), Vector2(0.5, -0.12), Vector2(0.2, -0.34), Vector2(0, -0.4)], 10, CREAM)
+	for s: float in [-1.0, 1.0]:
+		g.box(MeshKit.at(s * 0.21, 2.2, 0.58, Vector3(-8, s * 14, s * 16)), Vector3(0.24, 0.17, 0.08), EYE, 0.02)
+		g.box(MeshKit.at(s * 0.23, 2.36, 0.58, Vector3(-8, s * 14, s * 24)), Vector3(0.4, 0.13, 0.16), CREAM, 0.03)
+		g.lathe(MeshKit.at(s * 0.98, 1.62, 0, Vector3(0, 0, s * -18)), [Vector2(0.5, -0.12), Vector2(0.5, 0.05), Vector2(0.3, 0.28), Vector2(0, 0.36)], 10, GOLD_D)
+		g.lathe(MeshKit.at(s * 1.12, 1.9, 0, Vector3(0, 0, s * -24)), [Vector2(0.14, 0), Vector2(0, 0.46)], 6, CREAM)
+		g.cyl(MeshKit.at(s * 1.18, 0.86, 0.16), 0.24, 0.2, 0.7, CLAY_L, 9)
+		g.ball(MeshKit.at(s * 1.2, 0.76, 0.24), 0.34, CLAY_D, 9, 6)
+	g.lathe(MeshKit.at(0, 2.33, 0.05), [Vector2(0.5, 0), Vector2(0.58, 0.03), Vector2(0.62, 0.24), Vector2(0.52, 0.24)], 14, GOLD)
+	for i in 7:
+		var a := TAU * i / 7
+		g.lathe(MeshKit.at(sin(a) * 0.57, 2.53, 0.05 + cos(a) * 0.57), [Vector2(0.15, 0), Vector2(0, 0.46 if i else 0.7)], 4, GOLD)
+		g.ball(MeshKit.at(sin(a) * 0.62, 2.47, 0.05 + cos(a) * 0.62), 0.08, Color(1.0, 0.35, 0.25, 0.5) if i % 2 else Color(0.4, 0.85, 1.0, 0.5), 6, 4)
+	for i in 7:
+		var b := -1.0 + i * 0.333
+		g.box(MeshKit.at(sin(b) * 1.12, 0.98, -cos(b) * 1.12, Vector3(9, -rad_to_deg(b), 0)), Vector3(0.44, 1.6, 0.09), red if i % 2 else red.lightened(0.12), 0.03)
+		g.box(MeshKit.at(sin(b) * 1.24, 0.22, -cos(b) * 1.24, Vector3(9, -rad_to_deg(b), 0)), Vector3(0.46, 0.16, 0.12), CREAM, 0.03)
+	g.box(MeshKit.at(1.24, 1.3, 0.5, Vector3(28, 0, 0)), Vector3(0.14, 1.9, 0.14), WOOD_D, 0.03)
+	var top := MeshKit.at(1.24, 2.2, 0.98, Vector3(28, 0, 0))
+	g.ball(top, 0.4, STONE_D, 8, 6)
+	for i in 8:
+		var a2 := TAU * i / 8
+		g.lathe(top * MeshKit.at(sin(a2) * 0.34, 0, cos(a2) * 0.34, Vector3(90, rad_to_deg(a2), 0)), [Vector2(0.11, 0), Vector2(0, 0.28)], 4, GOLD)
+	save("boss_king", {"Body": g})
+
+
+## 20. bolum: Kor Boga. Dort ayakli, boynuzlu, sirti kor catlakli.
+func _boss_bull() -> void:
+	var g := MeshKit.new()
+	var hide := Color("4a3038")
+	var fire := Color(1.0, 0.5, 0.16, 0.5)
+	for x: float in [-0.55, 0.55]:
+		for z: float in [-0.75, 0.7]:
+			g.cyl(MeshKit.at(x, 0.1, z), 0.24, 0.3, 0.8, hide.darkened(0.15), 8)
+			g.cyl(MeshKit.at(x, 0, z), 0.3, 0.26, 0.24, Color("e8a23a"), 8)
+	g.lathe(MeshKit.at(0, 1.25, -1.2, Vector3(90, 0, 0)), [Vector2(0, 0), Vector2(0.6, 0.12), Vector2(0.78, 0.7), Vector2(0.95, 1.5), Vector2(0.8, 2.1), Vector2(0.4, 2.4), Vector2(0, 2.45)], 12, hide)
+	g.ball(MeshKit.at(0, 1.62, 0.35), 0.82, hide.lightened(0.08), 12, 7)
+	for i in 6:
+		g.lathe(MeshKit.at(0, 2.28 - absf(i - 2.2) * 0.12, 0.85 - i * 0.38, Vector3(-24, 0, 0)), [Vector2(0.2, 0), Vector2(0, 0.62)], 4, fire, false)
+	for i in 8:
+		var s: float = -1.0 if i % 2 else 1.0
+		g.box(MeshKit.at(s * 0.88, 1.2 + 0.2 * (i % 3), -0.8 + i * 0.2, Vector3(i * 40, 0, s * 10)), Vector3(0.1, 0.1, 0.5), fire, 0.0)
+	g.ball(MeshKit.at(0, 1.35, 1.35, Vector3(20, 0, 0), Vector3(1, 1, 1.15)), 0.52, hide.lightened(0.1), 10, 7)
+	g.ball(MeshKit.at(0, 1.12, 1.8, Vector3.ZERO, Vector3(1.1, 0.8, 0.8)), 0.36, Color("8a5a52"), 9, 6)
+	g.lathe(MeshKit.at(0, 0.92, 2.08, Vector3(90, 0, 0)), [Vector2(0.12, 0), Vector2(0.18, 0.03), Vector2(0.18, 0.08), Vector2(0.12, 0.1)], 10, GOLD)
+	for s2: float in [-1.0, 1.0]:
+		g.ball(MeshKit.at(s2 * 0.15, 1.18, 2.08), 0.07, fire, 6, 4)
+		g.box(MeshKit.at(s2 * 0.27, 1.52, 1.78, Vector3(-10, s2 * 24, s2 * 20)), Vector3(0.24, 0.13, 0.08), EYE, 0.0)
+		g.lathe(MeshKit.at(s2 * 0.4, 1.62, 1.35, Vector3(0, 0, s2 * -78)), [Vector2(0.2, 0), Vector2(0.17, 0.4), Vector2(0.14, 0.55)], 8, CREAM)
+		g.lathe(MeshKit.at(s2 * 0.94, 1.7, 1.38, Vector3(24, 0, s2 * -14)), [Vector2(0.15, -0.04), Vector2(0.11, 0.4), Vector2(0, 0.85)], 8, CREAM)
+		g.lathe(MeshKit.at(s2 * 0.7, 1.74, 0.3, Vector3(0, 0, s2 * -40)), [Vector2(0.46, 0), Vector2(0.42, 0.12), Vector2(0, 0.3)], 8, Color(0.62, 0.42, 0.3, 0.8))
+	g.box(MeshKit.at(0, 1.5, -1.45, Vector3(35, 0, 0)), Vector3(0.1, 0.1, 0.8), hide, 0.0)
+	g.ball(MeshKit.at(0, 1.28, -1.82), 0.2, fire, 7, 5)
+	save("boss_bull", {"Body": g})
+
+
+## 30. bolum: Ayaz Kralice. Buz tacli, etegi sarkit, iki yaninda buz bicagi.
+func _boss_ice() -> void:
+	var g := MeshKit.new()
+	var ice := Color("8fd2f2")
+	var deep := Color("3a5fb0")
+	var glow := Color(0.72, 0.97, 1.0, 0.5)
+	g.lathe(MeshKit.at(0, 0, 0), [Vector2(1.15, 0), Vector2(1.0, 0.35), Vector2(0.62, 1.1), Vector2(0.36, 1.6), Vector2(0, 1.6)], 12, deep, false)
+	for i in 12:
+		var a := TAU * i / 12
+		g.lathe(MeshKit.at(sin(a) * 1.02, 0.5, cos(a) * 1.02, Vector3(168 * 1.0, rad_to_deg(a), 0)), [Vector2(0.2, -0.3), Vector2(0.17, 0), Vector2(0, 0.5)], 4, ice if i % 2 else Color("d8f3ff"), false)
+	g.lathe(MeshKit.at(0, 1.1, 0), [Vector2(0.62, 0), Vector2(0.7, 0.04), Vector2(0.62, 0.2), Vector2(0.5, 0.22)], 12, Color(0.86, 0.92, 1.0, 0.8))
+	g.lathe(MeshKit.at(0, 1.45, 0), [Vector2(0.34, 0), Vector2(0.52, 0.4), Vector2(0.44, 0.66), Vector2(0, 0.76)], 10, ice)
+	g.ball(MeshKit.at(0, 2.5, 0.05), 0.44, Color("d4ecfa"), 12, 8)
+	g.lathe(MeshKit.at(0, 2.42, -0.1, Vector3(-8, 0, 0)), [Vector2(0.52, -0.5), Vector2(0.56, 0), Vector2(0.4, 0.42), Vector2(0, 0.54)], 10, Color("f2fbff"))
+	for s: float in [-1.0, 1.0]:
+		g.box(MeshKit.at(s * 0.16, 2.52, 0.45, Vector3(-4, s * 14, s * 16)), Vector3(0.19, 0.12, 0.07), Color(0.4, 0.85, 1.0, 0.5), 0.0)
+		g.box(MeshKit.at(s * 0.17, 2.64, 0.45, Vector3(-4, s * 14, s * 22)), Vector3(0.27, 0.06, 0.09), deep, 0.0)
+		for i in 3:
+			g.lathe(MeshKit.at(s * (0.52 + i * 0.12), 1.98 - i * 0.1, -0.08, Vector3(0, 0, s * -(30 + i * 26))), [Vector2(0.18, 0), Vector2(0, 0.8 - i * 0.12)], 4, glow if i == 0 else ice, false)
+		g.box(MeshKit.at(s * 0.72, 1.62, 0.22, Vector3(-30, 0, s * 26)), Vector3(0.18, 0.72, 0.18), Color("d4ecfa"), 0.05)
+		g.lathe(MeshKit.at(s * 0.92, 1.05, 0.55, Vector3(62, s * 8, 0)), [Vector2(0, -0.3), Vector2(0.17, 0), Vector2(0.1, 0.6), Vector2(0, 1.3)], 4, glow, false)
+	for i in 9:
+		var a3 := -1.35 + i * 0.3375
+		g.lathe(MeshKit.at(sin(a3) * 0.42, 2.74 + cos(a3) * 0.06, cos(a3) * 0.3 - 0.02, Vector3(cos(a3) * 14, 0, -sin(a3) * 34)), [Vector2(0.11, 0), Vector2(0, 0.85 - absf(i - 4) * 0.12)], 4, glow if i % 2 == 0 else ice, false)
+	save("boss_ice", {"Body": g})
+
+
 func buildings() -> void:
 	# 4 metrelik ahsap sur parcasi (x boyunca), tas ayakli.
 	var w := MeshKit.new()
@@ -176,8 +381,6 @@ func buildings() -> void:
 			g.box(MeshKit.at(-0.8, 0.42, 0.14, Vector3(0, 0, -16)), Vector3(1.5, 0.18, 0.1), WOOD_D, 0.03)
 			g.box(MeshKit.at(0.9, 0.08, 0.7, Vector3(0, 40, 0)), Vector3(1.1, 0.12, 0.3), WOOD, 0.04)
 		save("gate_broken" if broken else "gate", {"Body": g})
-
-	_towers()
 
 	# Son Fener: koyun ortasindaki buyuk fener kulesi.
 	var f := MeshKit.new()
@@ -324,6 +527,16 @@ func nature() -> void:
 
 
 func items() -> void:
+	var bo := MeshKit.new()
+	bo.ball(MeshKit.at(0, 0, 0), 0.24, Color("3b3550"), 9, 6)
+	bo.ball(MeshKit.at(0, 0, -0.26), 0.1, Color(1.0, 0.65, 0.2, 0.5), 6, 4)
+	save("bomb", {"Body": bo})
+	var ro := MeshKit.new()
+	ro.ball(MeshKit.at(0, 0, 0, Vector3(20, 30, 0), Vector3(1.1, 0.9, 1)), 0.26, STONE, 6, 4)
+	save("rock_shot", {"Body": ro})
+	var ic := MeshKit.new()
+	ic.lathe(MeshKit.at(0, 0, -0.3, Vector3(90, 0, 0)), [Vector2(0, 0), Vector2(0.13, 0.3), Vector2(0, 0.8)], 5, Color(0.65, 0.94, 1.0, 0.5), false)
+	save("ice_shard", {"Body": ic})
 	var c := MeshKit.new()
 	c.lathe(MeshKit.at(0, 0, 0), [Vector2(0, -0.05), Vector2(0.21, -0.05), Vector2(0.24, 0), Vector2(0.21, 0.05), Vector2(0, 0.05)], 9, GOLD)
 	for s: float in [-1.0, 1.0]:
@@ -372,107 +585,3 @@ func items() -> void:
 		for s3: float in [-1.0, 1.0]:
 			u.box(base * MeshKit.at(s3 * 0.2, 0.64, 0, Vector3(0, 0, -s3 * 45)), Vector3(0.74, 0.3, 0.2), col, 0.05)
 		save(id, {"Body": u})
-
-
-func _bow(t: MeshKit, x: float, k: float, col: Color) -> void:
-	t.box(MeshKit.at(x, 0.5, 0.1), Vector3(0.24, 0.2, 1.5) * k, WOOD, 0.05)
-	t.box(MeshKit.at(x, 0.62, 0.1), Vector3(0.1, 0.08, 1.4) * k, WOOD_L, 0.02)
-	for s: float in [-1.0, 1.0]:
-		t.box(MeshKit.at(x + s * 0.34 * k, 0.52, 0.66 * k, Vector3(0, s * 18, 0)), Vector3(0.62, 0.15, 0.17) * k, WOOD_L, 0.05)
-		t.box(MeshKit.at(x + s * 0.76 * k, 0.52, 0.44 * k, Vector3(0, s * 48, 0)), Vector3(0.46, 0.12, 0.13) * k, WOOD_L, 0.04)
-		t.box(MeshKit.at(x + s * 0.44 * k, 0.55, 0.02, Vector3(0, s * -38, 0)), Vector3(1.05, 0.035, 0.035) * k, ROPE, 0.0)
-	t.box(MeshKit.at(x, 0.5, 0.74 * k), Vector3(0.34, 0.28, 0.2) * k, col, 0.06)
-
-
-func _bricks(b: MeshKit, r0: float, r1: float, y0: float, y1: float, n: int, col: Color) -> void:
-	for i in n:
-		var a := i * 2.4
-		var y := lerpf(y0, y1, fmod(i * 0.37, 1.0))
-		var r := lerpf(r0, r1, (y - y0) / (y1 - y0))
-		b.box(MeshKit.at(sin(a) * r, y, cos(a) * r, Vector3(0, rad_to_deg(a), 0)), Vector3(0.36, 0.2, 0.12), col.darkened(0.16) if i % 2 else col.lightened(0.15), 0.04)
-
-
-## Dort seviye, dort ayri siluet: ahsap iskele, tas kule, catili burc, isik kulesi.
-func _towers() -> void:
-	# 1: ahsap gozcu iskelesi
-	var b := MeshKit.new()
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			b.box(MeshKit.at(x * 0.56, 0.75, z * 0.56, Vector3(z * -7, 0, x * 7)), Vector3(0.17, 1.6, 0.17), WOOD_D, 0.04)
-	for i in 4:
-		var side := Transform3D(Basis(Vector3.UP, i * PI / 2), Vector3.ZERO)
-		b.box(side * MeshKit.at(0, 0.7, 0.62, Vector3(0, 0, 38 if i % 2 else -38)), Vector3(1.35, 0.1, 0.08), WOOD_L, 0.02)
-		for j in 4:
-			b.box(side * MeshKit.at(-0.54 + j * 0.36, 1.82, 0.72), Vector3(0.3, 0.42, 0.08), WOOD_L if (i + j) % 2 else WOOD, 0.03)
-	b.box(MeshKit.at(0, 1.56, 0), Vector3(1.6, 0.14, 1.6), WOOD, 0.04)
-	b.box(MeshKit.at(0.1, 0.8, 0.86, Vector3(-9, 0, 0)), Vector3(0.05, 1.6, 0.05), WOOD_L, 0.0)
-	b.box(MeshKit.at(-0.25, 0.8, 0.86, Vector3(-9, 0, 0)), Vector3(0.05, 1.6, 0.05), WOOD_L, 0.0)
-	for i in 5:
-		b.box(MeshKit.at(-0.075, 0.2 + i * 0.3, 0.97 - i * 0.048), Vector3(0.36, 0.05, 0.05), WOOD_L, 0.0)
-	b.box(MeshKit.at(-0.72, 2.3, -0.72), Vector3(0.07, 1.4, 0.07), WOOD_D, 0.0)
-	b.box(MeshKit.at(-0.42, 2.76, -0.72), Vector3(0.56, 0.36, 0.04), BLUE, 0.0)
-	var t := MeshKit.new()
-	t.cyl(MeshKit.at(0, 0, 0), 0.13, 0.1, 0.5, WOOD_D, 6)
-	_bow(t, 0, 0.78, WOOD_D)
-	save("arrow_tower_1", {"Base": b, "Head": t}, {"Head": Vector3(0, 1.62, 0)})
-
-	# 2: yuvarlak tas kule, mazgalli
-	b = MeshKit.new()
-	b.lathe(MeshKit.at(0, 0, 0), [Vector2(1.06, 0), Vector2(1.0, 0.3), Vector2(0.86, 0.36), Vector2(0.76, 2.1), Vector2(0, 2.1)], 12, STONE)
-	_bricks(b, 0.86, 0.78, 0.55, 1.85, 11, STONE)
-	b.box(MeshKit.at(0, 0.55, 0.86), Vector3(0.46, 0.8, 0.12), WOOD_D, 0.05)
-	b.lathe(MeshKit.at(0, 1.98, 0), [Vector2(0.78, 0), Vector2(1.04, 0.2), Vector2(1.04, 0.36), Vector2(0, 0.36)], 12, STONE_D)
-	for i in 8:
-		var a := TAU * i / 8
-		b.box(MeshKit.at(sin(a) * 0.93, 2.5, cos(a) * 0.93, Vector3(0, rad_to_deg(a), 0)), Vector3(0.4, 0.4, 0.2), STONE.lightened(0.1), 0.05)
-	b.box(MeshKit.at(0, 1.62, 0.84, Vector3(-5, 0, 0)), Vector3(0.6, 0.86, 0.06), BLUE, 0.02)
-	b.ball(MeshKit.at(0, 1.66, 0.88, Vector3.ZERO, Vector3(1, 1, 0.4)), 0.16, GOLD, 8, 5)
-	t = MeshKit.new()
-	t.cyl(MeshKit.at(0, 0, 0), 0.2, 0.16, 0.5, WOOD_D, 8)
-	_bow(t, 0, 1.08, GOLD_D)
-	save("arrow_tower_2", {"Base": b, "Head": t}, {"Head": Vector3(0, 2.34, 0)})
-
-	# 3: kare burc, kose kuleleri, mavi sivri cati, cift balista
-	b = MeshKit.new()
-	b.box(MeshKit.at(0, 0.2, 0), Vector3(2.0, 0.4, 2.0), STONE_D, 0.08)
-	b.box(MeshKit.at(0, 1.4, 0), Vector3(1.56, 2.3, 1.56), STONE.lightened(0.06), 0.08)
-	b.box(MeshKit.at(0, 2.6, 0), Vector3(2.0, 0.26, 2.0), STONE_D, 0.06)
-	b.box(MeshKit.at(0, 0.8, 0.8), Vector3(0.54, 0.9, 0.12), WOOD_D, 0.06)
-	b.box(MeshKit.at(0, 1.85, 0.82), Vector3(0.7, 0.95, 0.06), BLUE, 0.02)
-	b.ball(MeshKit.at(0, 1.9, 0.86, Vector3.ZERO, Vector3(1, 1, 0.4)), 0.2, GOLD, 8, 5)
-	for i in 4:
-		var side := Transform3D(Basis(Vector3.UP, i * PI / 2), Vector3.ZERO)
-		b.cyl(side * MeshKit.at(0.86, 0.3, 0.86), 0.26, 0.23, 2.5, STONE, 8)
-		b.box(side * MeshKit.at(0.8, 3.35, 0.8), Vector3(0.14, 1.4, 0.14), WOOD_D, 0.03)
-		b.box(side * MeshKit.at(0, 2.86, 0.92), Vector3(1.4, 0.3, 0.12), STONE.lightened(0.1), 0.04)
-		b.box(side * MeshKit.at(0, 1.2, 0.8), Vector3(1.6, 0.1, 0.06), GOLD_D, 0.0)
-	b.lathe(MeshKit.at(0, 3.95, 0, Vector3(0, 45, 0)), [Vector2(1.55, 0), Vector2(1.5, 0.1), Vector2(0.85, 0.75), Vector2(0.0, 1.75)], 4, BLUE, false)
-	b.ball(MeshKit.at(0, 5.7, 0), 0.15, GOLD, 8, 5)
-	t = MeshKit.new()
-	t.cyl(MeshKit.at(0, 0, 0), 0.22, 0.2, 0.42, WOOD_D, 8)
-	t.box(MeshKit.at(0, 0.36, 0), Vector3(1.0, 0.12, 0.3), WOOD_D, 0.04)
-	_bow(t, -0.42, 0.74, GOLD)
-	_bow(t, 0.42, 0.74, GOLD)
-	save("arrow_tower_3", {"Base": b, "Head": t}, {"Head": Vector3(0, 2.72, 0)})
-
-	# 4: isik kulesi: beyaz tas, altin kusaklar, ustunde donen kristal
-	var white := Color("efe6d8")
-	b = MeshKit.new()
-	b.lathe(MeshKit.at(0, 0, 0), [Vector2(1.3, 0), Vector2(1.26, 0.22), Vector2(1.08, 0.24), Vector2(1.04, 0.5), Vector2(0.84, 0.56), Vector2(0.56, 2.7), Vector2(0.98, 3.2), Vector2(1.0, 3.36), Vector2(0, 3.36)], 12, white)
-	for y: float in [0.62, 1.55, 2.6]:
-		var r := lerpf(0.84, 0.57, (y - 0.56) / 2.14)
-		b.lathe(MeshKit.at(0, y, 0), [Vector2(r, 0), Vector2(r + 0.12, 0.03), Vector2(r + 0.1, 0.16), Vector2(r - 0.04, 0.2)], 12, GOLD)
-	for i in 4:
-		var side := Transform3D(Basis(Vector3.UP, i * PI / 2), Vector3.ZERO)
-		b.box(side * MeshKit.at(0, 0.7, 1.0, Vector3(-20, 0, 0)), Vector3(0.24, 1.3, 0.34), white.darkened(0.08), 0.05)
-		b.box(side * MeshKit.at(0, 2.1, 0.68), Vector3(0.22, 0.6, 0.08), Color(0.45, 0.85, 1.0, 0.5), 0.04)
-		var horn := side * MeshKit.at(0.66, 3.3, 0.66, Vector3(0, 45, 0))
-		b.box(horn * MeshKit.at(0, 0.45, 0.06, Vector3(14, 0, 0)), Vector3(0.18, 0.95, 0.18), GOLD, 0.04)
-		b.box(horn * MeshKit.at(0, 1.1, 0.05, Vector3(-28, 0, 0)), Vector3(0.13, 0.55, 0.13), GOLD, 0.03)
-	b.lathe(MeshKit.at(0, 3.36, 0), [Vector2(0.6, 0), Vector2(0.5, 0.14), Vector2(0, 0.14)], 10, Color(0.5, 0.9, 1.0, 0.5))
-	t = MeshKit.new()
-	t.lathe(MeshKit.at(0, -0.1, 0), [Vector2(0, 0), Vector2(0.4, 0.62), Vector2(0, 1.4)], 6, Color(0.45, 0.88, 1.0, 0.5), false)
-	for i in 3:
-		var a := TAU * i / 3
-		t.lathe(MeshKit.at(sin(a) * 0.72, 0.4, cos(a) * 0.72), [Vector2(0, 0), Vector2(0.11, 0.17), Vector2(0, 0.38)], 5, Color(1.0, 0.86, 0.42, 0.5), false)
-	save("arrow_tower_4", {"Base": b, "Head": t}, {"Head": Vector3(0, 3.75, 0)})
