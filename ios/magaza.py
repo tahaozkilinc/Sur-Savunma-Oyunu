@@ -95,12 +95,19 @@ def screenshots(loc_id, locale):
         if not all(re.fullmatch(r"\d+\.png", o["attributes"]["fileName"] or "") for o in old):
             print("Elle yuklenmis ekran goruntuleri var, dokunulmadi:", locale)
             return
+        # Bir grupta en cok 10 resim olur: once eskiler silinir, sirasi dogru olan yeniler kalir.
+        keep = [o["attributes"].get("sourceFileChecksum") for o in old if o["attributes"].get("sourceFileChecksum") in sums]
+        if keep != sums[:len(keep)]:
+            keep = []
+        for o in old:
+            if o["attributes"].get("sourceFileChecksum") not in keep:
+                write("eski resim silindi %s %s" % (locale, o["attributes"]["fileName"]), "DELETE", "appScreenshots/" + o["id"], None)
+        files = files[len(keep):]
     if not s:
         s = write("ekran goruntusu grubu " + locale, "POST", "appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
                   "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}})
     if not s:
         return
-    done = 0
     for f in files:
         raw = open(f, "rb").read()
         d = write("%s %s" % (locale, os.path.basename(f)), "POST", "appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": os.path.basename(f), "fileSize": len(raw)},
@@ -110,14 +117,7 @@ def screenshots(loc_id, locale):
         for op in d["attributes"]["uploadOperations"]:
             rq = urllib.request.Request(op["url"], method=op["method"], data=raw[op["offset"]:op["offset"] + op["length"]], headers={h["name"]: h["value"] for h in op["requestHeaders"]})
             urllib.request.urlopen(rq, timeout=120).read()
-        done += 1
         write("   yukleme onayi", "PATCH", "appScreenshots/" + d["id"], {"data": {"type": "appScreenshots", "id": d["id"], "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(raw).hexdigest()}}})
-    # Eskiler ancak yenilerin hepsi yuklenince silinir.
-    if old and done == len(files):
-        for o in old:
-            write("eski resim silindi %s %s" % (locale, o["attributes"]["fileName"]), "DELETE", "appScreenshots/" + o["id"], None)
-    elif old:
-        print("::warning::Yeni resimlerin hepsi yuklenemedi, eskiler duruyor:", locale)
 
 
 text = json.load(open(os.path.join(HERE, "store", "metin.json"), encoding="utf-8"))
