@@ -48,7 +48,7 @@ func _draw() -> void:
 	var full := _k >= 36
 	HudDraw.disc(self, Vector2(0, 8), R, Color(UiKit.INK, 0.5))
 	HudDraw.disc(self, Vector2.ZERO, R, UiKit.INK)
-	HudDraw.disc(self, Vector2.ZERO, R - 8, Color("5a4a63"))
+	HudDraw.disc(self, Vector2.ZERO, R - 8, Color("2a4068"))
 	if _k > 0:
 		draw_arc(Vector2.ZERO, R - 17, -PI / 2, -PI / 2 + TAU * _k / 36.0, 48, Color("ffd23e") if full else Color.WHITE, 17, true)
 	HudDraw.disc(self, Vector2.ZERO, R - 30, _col.lightened(0.08) if full else _col.darkened(0.5))

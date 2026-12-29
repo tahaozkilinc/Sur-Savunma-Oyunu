@@ -2,24 +2,33 @@ class_name UiKit
 extends RefCounted
 ## Menu ve savas arayuzunun ortak gorunumu: kalin kenarli oyun dugmeleri, kartlar.
 
-const INK := Color("3a2740")
-const PAPER := Color("fdf3dd")
+const INK := Color("2b2136")
+const GOLD := Color("e9b03c")
+const NAVY := Color("1f3050")
+const PAPER := Color("fff5e0")
 const SAND := Color("ecdcb8")
 const YELLOW := Color("ffbf2b")
 const GREEN := Color("4fb85a")
 const PURPLE := Color("7a4fd0")
 
 
-static func style(col: Color, radius := 34, lip := 12, edge := INK) -> StyleBoxFlat:
+static func style(col: Color, radius := 34, lip := 12, edge := Color.TRANSPARENT) -> StyleBoxFlat:
+	# Kenar, zeminin koyu tonudur: siyah cerceve yerine yumusak derinlik.
+	if edge.a == 0.0:
+		edge = Color.from_hsv(col.h, minf(col.s * 1.1 + 0.08, 1.0), col.v * (0.62 if col.v > 0.5 else 0.5))
 	var s := StyleBoxFlat.new()
 	s.bg_color = col
 	s.set_corner_radius_all(radius)
-	s.set_border_width_all(5)
+	s.set_border_width_all(4)
 	s.border_width_bottom = lip
 	s.border_color = edge
 	s.set_content_margin_all(20)
 	s.content_margin_bottom = 20 + lip * 0.5
 	s.anti_aliasing_size = 1.2
+	if lip > 4:
+		s.shadow_color = Color(0.08, 0.05, 0.14, 0.28)
+		s.shadow_size = 7
+		s.shadow_offset = Vector2(0, 5)
 	return s
 
 
@@ -78,7 +87,7 @@ static func paint(bt: Button, col: Color) -> void:
 		g.offset_bottom = 34
 		bt.add_child(g)
 	var gs := StyleBoxFlat.new()
-	gs.bg_color = Color(1, 1, 1, 0.22)
+	gs.bg_color = Color(1, 1, 1, 0.2)
 	gs.set_corner_radius_all(14)
 	g.add_theme_stylebox_override("panel", gs)
 
@@ -86,6 +95,13 @@ static func paint(bt: Button, col: Color) -> void:
 static func card(col := PAPER, radius := 34, lip := 12) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", style(col, radius, lip))
+	return p
+
+
+## Lacivert zemin, altin kenar: ana ekranin panelleri.
+static func royal(radius := 34, lip := 10) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style(Color(NAVY, 0.94), radius, lip, GOLD))
 	return p
 
 

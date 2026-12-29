@@ -35,7 +35,7 @@ static func daily() -> Dictionary:
 		var k := rng.randi() % pool.size()
 		rules.append(pool[k])
 		pool.remove_at(k)
-	return {"map": maps[rng.randi() % maps.size()], "region": regions[rng.randi() % regions.size()], "rules": rules}
+	return {"map": maps[rng.randi() % maps.size()], "region": regions[rng.randi() % regions.size()], "rules": rules, "flip": rng.randf() < 0.5}
 
 
 static func make(p: Dictionary) -> Dictionary:
@@ -47,7 +47,7 @@ static func make(p: Dictionary) -> Dictionary:
 	var src: Dictionary = data["campaign"][n - 1]
 	var w: Dictionary = data["waves"]
 	var lv := {
-		"mode": mode, "n": n, "region": region_of(n), "map": src["map"], "stars": data["stars"], "enemies": src["enemies"],
+		"mode": mode, "n": n, "region": region_of(n), "map": src["map"], "look": src["look"], "flip": bool(src.get("flip", false)), "stars": data["stars"], "enemies": src["enemies"],
 		"hp": float(src["hp"]), "damage": 1.0 + float(data["damage_step"]) * (n - 1), "count": float(src.get("count", 1.0)),
 		"speed": float(data["pace"]), "scale": 1.0, "wall_hp": float(data["wall_hp"]) + float(data["wall_step"]) * (n - 1),
 		"start_gold": int(data["start_gold"]), "total": int(src["waves"]), "boss": src["boss"], "rules": [],
@@ -82,13 +82,23 @@ static func make(p: Dictionary) -> Dictionary:
 				var d := daily()
 				lv["map"] = d["map"]
 				lv["region"] = d["region"]
+				lv["look"] = d["region"]
+				lv["flip"] = d["flip"]
 				lv["rules"] = d["rules"]
 				lv["total"] = int(m["waves"])
 				for r: String in d["rules"]:
 					var e: Dictionary = GameData.modes["mutators"][r].get("enemy", {})
 					for k: String in e:
 						lv[k] = float(lv[k]) * float(e[k])
-	lv["paths"] = data["maps"][lv["map"]]
+	# Ayni yol ikinci gelisinde aynalanir, baska bolgede ve baska yapilarla gorunur.
+	var side := -1.0 if lv["flip"] else 1.0
+	lv["paths"] = {}
+	for id: String in data["maps"][lv["map"]]:
+		lv["paths"][id] = _mirror(data["maps"][lv["map"]][id], side)
+	lv["scene"] = (data["scenes"][lv["map"]] as Dictionary).duplicate()
+	for k: String in ["river", "lakes"]:
+		if (lv["scene"] as Dictionary).has(k):
+			lv["scene"][k] = _mirror(lv["scene"][k], side)
 	lv["pads"] = []
 	for pad: Dictionary in data["pads"]:
 		if n < int(pad.get("from", 1)):
@@ -100,13 +110,17 @@ static func make(p: Dictionary) -> Dictionary:
 			if int(pad["road"]) >= spots.size():
 				continue
 			var spot: Array = spots[int(pad["road"])]
-			c.merge({"x": spot[0], "z": spot[1]})
+			c.merge({"x": float(spot[0]) * side, "z": spot[1]})
 		if pad.has("becomes") and n >= int(pad["becomes"][1]):
 			c["type"] = pad["becomes"][0]
 		if mode == "bosses" and c.has("after_wave"):
 			c["after_wave"] = 0
 		lv["pads"].append(c)
 	return lv
+
+
+static func _mirror(pts: Array, side: float) -> Array:
+	return pts.map(func(p: Array) -> Array: return [float(p[0]) * side] + p.slice(1))
 
 
 ## i. dalga (0'dan baslar).

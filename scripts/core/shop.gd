@@ -66,7 +66,7 @@ func _ad_begin(finish: Callable) -> void:
 	var take := UiKit.button(tr("AD_WAIT"), Color("a99c88"), 52, Vector2(0, 132))
 	take.disabled = true
 	v.add_child(take)
-	var skip := UiKit.button(tr("AD_SKIP"), Color("6b5878"), 40, Vector2(0, 104))
+	var skip := UiKit.button(tr("AD_SKIP"), Color("35507d"), 40, Vector2(0, 104))
 	v.add_child(skip)
 	take.pressed.connect(_end.bind(finish, true), CONNECT_DEFERRED)
 	skip.pressed.connect(_end.bind(finish, false), CONNECT_DEFERRED)
@@ -84,7 +84,7 @@ func _pay(p: Dictionary, finish: Callable) -> void:
 	var ok := UiKit.button(tr("PAY_TEST") % price(p), UiKit.GREEN, 48, Vector2(0, 132))
 	ok.pressed.connect(_end.bind(finish, true), CONNECT_DEFERRED)
 	v.add_child(ok)
-	var no := UiKit.button(tr("CANCEL"), Color("6b5878"), 44, Vector2(0, 112))
+	var no := UiKit.button(tr("CANCEL"), Color("35507d"), 44, Vector2(0, 112))
 	no.pressed.connect(_end.bind(finish, false), CONNECT_DEFERRED)
 	v.add_child(no)
 

@@ -66,7 +66,14 @@ func _draw() -> void:
 	if not b.wall.broken:
 		var k := b.wall.hp / b.wall.max_hp
 		var col := Color("5fb4ff") if k > 0.5 else (Color("ffb52e") if k > 0.25 else Color("ff4b3a"))
-		_bar(cam.unproject_position(Vector3(0, 4.3, 0)), 260, 26, k, col)
+		var at := cam.unproject_position(Vector3(0, 4.3, 0))
+		var top := hud._count.position.y + 104.0
+		if at.y < top or at.y > size.y or at.x < 60.0 or at.x > size.x - 60.0:
+			# Sur ekranda degilken cani sol ustte gorunur.
+			Icon.paint(self, "wall", Vector2(60, top), 27)
+			_bar(Vector2(182, top), 176, 24, k, col)
+		else:
+			_bar(at, 260, 26, k, col)
 	if b.hero.alive:
 		# Kahramanin ustunde: can (yesil) ve savas ici seviye (mor), solda seviye sayisi.
 		var hp := cam.unproject_position(b.hero.position + Vector3.UP * 2.3)

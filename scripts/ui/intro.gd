@@ -44,8 +44,8 @@ static func logo() -> TextureRect:
 
 ## Menudeki yeri; acilis da ayni yere iner.
 static func logo_rect(view: Vector2, safe_top: float) -> Rect2:
-	var w := minf(view.x * 0.7, 760.0)
-	return Rect2((view.x - w) / 2, safe_top + 92, w, w * 0.614)
+	var w := minf(view.x * 0.56, 620.0)
+	return Rect2((view.x - w) / 2, safe_top + 112, w, w * 0.614)
 
 
 func _ready() -> void:

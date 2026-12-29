@@ -4,7 +4,7 @@ extends Node3D
 ## dolar ve oyuncu dugmeye basinca kullanilir.
 ## Sinif farklari data/heroes.json icindeki "attack" ve "special" alanlarindan gelir.
 
-const BOUNDS := Rect2(-10.5, -9.5, 21, 34)
+const BOUNDS := Rect2(-20.5, -18.5, 41, 55)   # tum harita gezilir
 const HOME := Vector3(0, 0, -3.6)
 
 var b: Battle
@@ -35,6 +35,8 @@ var _vel := Vector3.ZERO
 var _yaw := 0.0
 var _model: HeroModel
 var _ring: MeshInstance3D
+var _orbs: Array[Color] = []
+var _gems: InstPool        # secilen gucler: cevrede donen parlak taslar
 
 
 func _ready() -> void:
@@ -47,6 +49,14 @@ func _ready() -> void:
 	_model = HeroModel.create(cfg["model"], true)
 	_model.scale = Vector3.ONE * 0.92
 	add_child(_model)
+	var gem := MeshKit.new()
+	gem.lathe(Transform3D.IDENTITY, [Vector2(0, -0.17), Vector2(0.115, 0.02), Vector2(0, 0.15)], 5, Color(1, 1, 1, 0.5), false)
+	_gems = InstPool.create(self, gem.build(0.0), 14, true, false, false)
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.vertex_color_use_as_albedo = true
+	gm.vertex_color_is_srgb = true
+	_gems.material_override = gm
 	_wear()
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -71,6 +81,17 @@ func _wear() -> void:
 	var up: Dictionary = (SaveData.upgrades.get(id, {}) as Dictionary).duplicate()
 	up["damage"] = int(up.get("damage", 0)) + 2 * int(b.powers.get("damage", 0))
 	up["speed"] = int(up.get("speed", 0)) + 3 * int(b.powers.get("swift", 0))
+	up["hp"] = int(up.get("hp", 0)) + 2 * int(b.powers.get("vigor", 0))
+	up["pickup_radius"] = int(up.get("pickup_radius", 0)) + 3 * int(b.powers.get("fortune", 0))
+	# Savas ici her seviye kahramani biraz irilestirir, her guc cevresinde donen bir kivilcim olur.
+	_model.scale = Vector3.ONE * (0.92 + 0.014 * mini(b.xp_level - 1, 12))
+	_orbs.clear()
+	for p: String in b.powers:
+		if not p in ["x_gold", "x_feast"]:
+			for i in int(b.powers[p]):
+				_orbs.append(Color.from_hsv(fmod(absi(hash(p)) * 0.00137, 1.0), 0.72, 1.0))
+	if _orbs.size() > 14:
+		_orbs = _orbs.slice(_orbs.size() - 14)
 	_model.dress(SaveData.equip, SaveData.hero_level(id), up)
 
 
@@ -391,6 +412,15 @@ func _animate(dt: float) -> void:
 	_model.rotation.y = lerp_angle(_model.rotation.y, _yaw, 1.0 - exp(-14.0 * dt))
 	_model.set_run(sp / 4.0, dt)
 	b.world.blob(position, 0.54)
+	var spin := Time.get_ticks_msec() * 0.0022
+	_gems.begin()
+	for i in _orbs.size():
+		var ang := spin * (1.0 if i % 2 else -1.0) + TAU * i / _orbs.size()
+		var at := Vector3(cos(ang) * 0.95, 0.85 + 0.35 * sin(spin * 1.7 + i * 1.3), sin(ang) * 0.95)
+		_gems.add(Transform3D(Basis(Vector3.UP, spin * 2.0 + i), at))
+		_gems.multimesh.set_instance_color(i, _orbs[i])
+		b.world.glow(position + at, 0.4, _orbs[i])
+	_gems.end()
 	if position.y < _floor + 0.05:
 		_dust += dt * sp * 1.1
 	if _dust > 1.0:

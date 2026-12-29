@@ -68,7 +68,7 @@ func _ready() -> void:
 	_wave.position.y = top + 8
 	_wave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_root.add_child(_wave)
-	var p := UiKit.button("II", Color("5a4a63"), 46, Vector2(104, 100))
+	var p := UiKit.button("II", Color("2a4068"), 46, Vector2(104, 100))
 	p.position = Vector2(28, top)
 	p.pressed.connect(func() -> void: _set_pause(true))
 	_root.add_child(p)
@@ -467,7 +467,7 @@ func show_revive(done: Callable) -> void:
 			if ok:
 				close.call(true)))
 	v.add_child(yes)
-	var no := button(tr("REVIVE_NO"), Color("6b5878"))
+	var no := button(tr("REVIVE_NO"), Color("35507d"))
 	no.pressed.connect(close.bind(false))
 	v.add_child(no)
 

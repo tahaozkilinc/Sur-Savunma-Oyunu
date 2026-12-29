@@ -24,15 +24,26 @@ def curve(pts):
     return out + [tuple(pts[-1])]
 
 
-def pick(paths):
+def wet(sc, x, z):
+    """Su, gol ya da tepe ustu: kule kurulmaz."""
+    for l in sc.get("lakes", []):
+        if math.dist((x, z), l[:2]) < l[2] + 2.2:
+            return True
+    if "mound" in sc and math.dist((x, z), sc["mound"][:2]) < sc["mound"][2] + 1:
+        return True
+    r = sc.get("river")
+    return bool(r) and min(math.dist((x, z), q) for q in curve(r)) < sc["width"] / 2 + 2.0
+
+
+def pick(paths, sc):
     cs = [curve([q[:2] for q in p]) for p in paths.values()]
     every = [q for c in cs for q in c]
     near = lambda x, z: min(math.dist((x, z), q) for q in every)
     cand = []
-    for ix in range(-37, 38):
+    for ix in range(-54, 55):
         for iz in range(26, 90):
             x, z = ix / 4, iz / 4
-            if near(x, z) < 3.2:
+            if near(x, z) < 3.2 or wet(sc, x, z):
                 continue
             see = sum(sum(math.dist(a, b) for a, b in zip(c, c[1:]) if math.dist(a, (x, z)) < RANGE) for c in cs)
             cand.append((see, x, z))
@@ -49,7 +60,7 @@ def pick(paths):
 
 s = open(P).read()
 d = json.loads(s)
-res = {k: pick(m) for k, m in d["maps"].items()}
+res = {k: pick(m, d["scenes"][k]) for k, m in d["maps"].items()}
 for k, m in d["maps"].items():
     print(k, res[k], [round(sum(math.dist(a, b) for a, b in zip(c, c[1:]))) for c in (curve([q[:2] for q in p]) for p in m.values())])
 body = ",\n".join('    "%s": %s' % (k, json.dumps(v)) for k, v in res.items())

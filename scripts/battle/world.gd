@@ -10,7 +10,9 @@ const EXTENT := 76.0
 const GRID := 77             # arazi yuksekligi: 1 m aralikli dugumler
 const GX := -38.0
 const GZ := -30.0
-const SOLID := {"lantern_tower": 2.0, "cottage_1": 1.7, "cottage_2": 1.7, "well": 0.9, "hay": 0.7, "barrel": 0.55, "lamp_post": 0.15}
+const SOLID := {"lantern_tower": 2.0, "cottage_1": 1.7, "cottage_2": 1.7, "well": 0.9, "hay": 0.7, "barrel": 0.55, "lamp_post": 0.15,
+	"column": 0.6, "column_low": 0.6, "arch": 1.9, "tent": 1.3, "grave": 0.4, "dead_tree": 0.35, "crystal": 0.6, "windmill": 1.7, "log": 0.8, "stump": 0.5,
+	"cactus": 0.4, "mushroom": 0.5, "monolith": 0.6, "campfire": 0.6, "statue": 0.9, "rock": 0.8, "crops": 1.3}
 const CENTER := Vector2(0, 8)
 
 var b: Battle
@@ -29,6 +31,8 @@ var _tufts: Array[MeshInstance3D] = []
 var curves := {}
 var solids: Array[Vector3] = []   # x, z, yaricap: kahraman iclerine giremez
 var look: Dictionary
+var scene: Dictionary              # su, tema, koy yerlesimi (data/levels.json "scenes")
+var _river: Curve3D
 var _warns: InstPool
 var _h := PackedFloat32Array()
 var _h_tex: Texture2D
@@ -40,7 +44,9 @@ var _t := 0.0
 
 func setup(battle: Battle) -> void:
 	b = battle
-	look = GameData.levels["regions"][b.level["region"]]
+	look = (GameData.levels["regions"][b.level["region"]] as Dictionary).duplicate()
+	look.merge(GameData.levels["looks"].get(b.level["look"], {}), true)
+	scene = b.level["scene"]
 	_seed = 21 + int(b.level["n"])
 	_terrain()
 	var env := Environment.new()
@@ -58,20 +64,22 @@ func setup(battle: Battle) -> void:
 	grass.mesh = gp
 	grass.position = Vector3(CENTER.x, 0, CENTER.y)
 	grass.material_override = _shader_mat("bake_grass")
+	var tone := (int(b.level["n"]) * 3 % 5 - 2) * 0.012   # ayni bolgede bile cimen her bolumde az farkli
 	for k in 4:
-		(grass.material_override as ShaderMaterial).set_shader_parameter("c%d" % k, _v3(look["grass"][k]))
+		(grass.material_override as ShaderMaterial).set_shader_parameter("c%d" % k, _v3(look["grass"][k], tone))
 	_bake_vp.add_child(grass)
 	var rm := _shader_mat("bake_road")
 	for k in 3:
 		rm.set_shader_parameter("c%d" % k, _v3(look["road"][k]))
 	rm.set_shader_parameter("lip", _v3(look["grass"][3]) * 0.68)
+	_water()
 	var i := 0
 	for id: String in b.level["paths"]:
 		var pts: Array = b.level["paths"][id]
 		_ribbon(_curve(pts + [[0, 0.0], [-0.3, -5], [-2.5, -9.5], [-3.4, -14.8]]), 3.8, 0.1 + i * 0.05, rm)
 		i += 1
 	# Koy meydani ve evlere giden patika.
-	_ribbon(_curve([[-8.5, -11.6], [-3, -11.8], [3.6, -10.4], [5.4, -12.2]]), 2.6, 0.3, rm)
+	_ribbon(_curve(VILLAGES[int(scene["village"])]["street"]), 2.6, 0.3, rm)
 	_scenery()
 	var plane := MeshInstance3D.new()
 	plane.mesh = _ground_mesh()
@@ -90,12 +98,13 @@ func setup(battle: Battle) -> void:
 	add_child(cam)
 	cam.make_current()
 	_blobs = InstPool.create(self, _quad("blob"), 220)
-	_glows = InstPool.create(self, _quad("glow"), 90, true)
+	_glows = InstPool.create(self, _quad("glow"), 120, true)
 	_warns = InstPool.create(self, _quad("warn"), 4)
 
 
-static func _v3(hex: String) -> Vector3:
+static func _v3(hex: String, tone := 0.0) -> Vector3:
 	var c := Color(hex)
+	c.h = fposmod(c.h + tone, 1.0)
 	return Vector3(c.r, c.g, c.b)
 
 
@@ -268,8 +277,17 @@ func _terrain() -> void:
 				var w := 1.0 / ((d2 + 4.0) * (d2 + 4.0))   # yollar arasi yumusak gecis
 				ws += w
 				sum += w * sy[i]
-			var wild := smoothstep(3.0, 14.0, sqrt(near)) * (hill.get_noise_2d(x, z) * 0.5 + 0.5) * 3.4
+			var wild := smoothstep(3.0, 14.0, sqrt(near)) * (hill.get_noise_2d(x, z) * 0.5 + 0.5) * 3.4 * float(scene["hills"])
 			_h[iz * GRID + ix] = (sum / ws + wild) * free
+	if scene.has("mound"):
+		var md: Array = scene["mound"]
+		for iz in GRID:
+			for ix in GRID:
+				var dm := Vector2(GX + ix - md[0], GZ + iz - md[1]).length()
+				_h[iz * GRID + ix] += float(md[3]) * smoothstep(float(md[2]) + 2.0, float(md[2]) - 3.5, dm)
+	if scene.has("river"):
+		_river = _curve(scene["river"])
+	_carve()
 	for i in 3:
 		_smooth()
 	for p: Dictionary in b.level["pads"]:
@@ -281,6 +299,77 @@ func _terrain() -> void:
 		for ix in GRID:
 			img.set_pixel(ix, iz, Color(_h[iz * GRID + ix], 0, 0))
 	_h_tex = ImageTexture.create_from_image(img)
+
+
+## Suyun oldugu yer cukurlasir ve duzlesir; yolun gectigi yer yukarida kalir (kopru).
+func _carve() -> void:
+	if _river == null and not scene.has("lakes"):
+		return
+	for iz in range(int(3.0 - GZ), GRID):
+		for ix in GRID:
+			var p := Vector3(GX + ix, 0, GZ + iz)
+			var d := water_dist(p)
+			if d < 3.0:
+				var i := iz * GRID + ix
+				_h[i] = lerpf(_h[i], minf(_h[i] * 0.35, 0.8) - 0.55 * smoothstep(0.5, -1.0, d), smoothstep(3.0, 0.0, d) * smoothstep(1.6, 4.0, _road_dist(p)))
+
+
+## Kiyiya uzaklik; suyun icinde eksi.
+func water_dist(p: Vector3) -> float:
+	var best := INF
+	if _river:
+		var q := _river.get_closest_point(p)
+		best = Vector2(q.x - p.x, q.z - p.z).length() - float(scene["width"]) * 0.5
+	for l: Array in scene.get("lakes", []):
+		best = minf(best, Vector2(p.x - l[0], p.z - l[1]).length() - float(l[2]))
+	return best
+
+
+## Nehir ve goller zemin dokusuna pisirilir: oyun sirasinda ek maliyeti yoktur.
+func _water() -> void:
+	if _river == null and not scene.has("lakes"):
+		return
+	var m := _shader_mat("bake_road")
+	for k in 3:
+		m.set_shader_parameter("c%d" % k, _v3(look["water"][k]))
+	m.set_shader_parameter("lip", _v3(look["road"][2]))
+	m.set_shader_parameter("water", 1.0)
+	if _river:
+		_ribbon(_river, float(scene["width"]) * 1.25, 0.02, m)
+		_bridges()
+	for l: Array in scene.get("lakes", []):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var r := float(l[2]) * 1.15
+		for i in 48:
+			for v: Vector2 in [Vector2.ZERO, Vector2.from_angle(TAU * i / 48), Vector2.from_angle(TAU * (i + 1) / 48)]:
+				var w := 1.0 + 0.1 * sin(v.angle() * 3.0 + r) + 0.06 * sin(v.angle() * 5.0)
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(0.5 if v == Vector2.ZERO else 0.0, 1))
+				st.add_vertex(Vector3(l[0] + v.x * r * w, 0.03, l[1] + v.y * r * w))
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = m
+		_bake_vp.add_child(mi)
+
+
+## Yolun suyu gectigi yerlere tahta kopru.
+func _bridges() -> void:
+	for id: String in curves:
+		var c: Curve3D = curves[id]
+		var d := 0.0
+		var k := 0
+		while d < c.get_baked_length():
+			var p := c.sample_baked(d)
+			if water_dist(p) < 0.9:
+				var dir := (c.sample_baked(d + 0.3) - c.sample_baked(maxf(d - 0.3, 0.0))).normalized()
+				var bs := Basis(Vector3.UP, atan2(dir.x, dir.z))
+				_static("plank", Transform3D(bs, p))
+				if k % 4 == 0:
+					for s: float in [-2.15, 2.15]:
+						_static("rail", Transform3D(bs, p + bs.x * s))
+				k += 1
+			d += 0.56
 
 
 ## Komsu dugumlerin ortalamasi: keskin kirik ve basamak birakmaz.
@@ -383,7 +472,7 @@ func _place(id: String, x: float, z: float, yaw := 0.0, sc := 1.0, ao := 0.0) ->
 func _static(id: String, xf: Transform3D) -> void:
 	xf.origin.y += height(xf.origin.x, xf.origin.z)
 	if not _mesh_cache.has(id):
-		_mesh_cache[id] = GameData.model_mesh(id)
+		_mesh_cache[id] = Props.mesh(id) if Props.has(id) else GameData.model_mesh(id)
 	var leafy := id.begins_with("tree") or id in ["grass", "flower_1", "flower_2", "bush"]
 	var key := "%d_%d_%s" % [floori(xf.origin.x / 14.0), floori(xf.origin.z / 14.0), "yaprak" if leafy else "kati"]
 	if id in ["grass", "flower_1", "flower_2"]:
@@ -431,35 +520,53 @@ func _commit_chunks() -> void:
 	ao.end()
 
 
+## Koyun dort yerlesimi: [model, x, z, yon, golge]. Meydan ve kule alanlari hepsinde bos kalir.
+const VILLAGES := [
+	{"tower": Vector2(-3.5, -15.5), "street": [[-8.5, -11.6], [-3, -11.8], [3.6, -10.4], [5.4, -12.2]], "put": [["cottage_1", -9.5, -9.0, 35], ["cottage_2", 5.5, -12.5, -25], ["cottage_1", 2.4, -19.5, -8], ["cottage_2", -11.5, -17.0, 60], ["well", 2.6, -11.6, 20], ["crops", 10.2, -8.6, -12], ["hay", 8.6, -5.6, 30], ["hay", -9.4, -5.2, 10], ["barrel", -6.6, -7.2, 20], ["barrel", 7.9, -9.8, 120]]},
+	{"tower": Vector2(7.0, -14.0), "street": [[-7, -9.6], [-2, -11], [3, -12.5], [6.5, -11.4]], "put": [["cottage_2", -7.6, -11.5, 40], ["cottage_1", 0.6, -15.5, 5], ["cottage_1", 11.8, -7.6, -60], ["cottage_2", -13.5, -8.0, 70], ["windmill", -8.2, -18.0, 25], ["crops", -13.0, -13.4, 8], ["hay", -10.0, -6.0, 40], ["log", 8.4, -8.0, 30], ["well", 4.2, -9.0, 0], ["barrel", -4.6, -9.0, 0]]},
+	{"tower": Vector2(0.5, -17.5), "street": [[-9, -13], [-4, -11.2], [4, -11.2], [9, -13]], "put": [["cottage_1", -7.8, -10.2, 50], ["cottage_1", 8.6, -9.8, -50], ["cottage_2", -8.6, -16.8, 30], ["cottage_2", 9.4, -16.6, -30], ["statue", 0.4, -11.6, 0], ["tent", -13.0, -6.0, 70], ["tent", 13.2, -5.6, -70], ["log", 5.0, -8.0, 80], ["barrel", -4.8, -7.8, 10], ["hay", 11.4, -12.6, 10]]},
+	{"tower": Vector2(-8.5, -12.5), "street": [[-7, -9.4], [-1, -10.4], [5, -9.6], [10, -11]], "put": [["cottage_2", 1.6, -14.0, 0], ["cottage_1", 7.6, -13.0, -20], ["cottage_1", 12.8, -9.6, -55], ["cottage_2", -3.4, -18.6, 12], ["crops", 7.8, -7.4, 4], ["crops", 12.6, -5.2, 4], ["hay", 4.4, -7.6, 0], ["well", -4.6, -9.0, 0], ["barrel", -11.6, -6.6, 0], ["log", -12.6, -8.6, 60]]},
+]
+
+## Harita temalari: yol boyunca bos yerlere serpilen yapilar [model, adet, kume].
+const THEMES := {
+	"farm": [["crops", 7, 2], ["hay", 9, 2], ["windmill", 2, 1], ["cottage_1", 2, 1], ["log", 3, 1]],
+	"harbor": [["reed", 40, 3], ["boat", 5, 1], ["cottage_2", 2, 1], ["log", 5, 1], ["barrel", 6, 2]],
+	"ruins": [["column", 16, 2], ["column_low", 12, 2], ["arch", 4, 1], ["statue", 3, 1]],
+	"quarry": [["rock", 34, 3], ["crystal", 12, 2], ["log", 6, 1], ["barrel", 5, 2]],
+	"camp": [["tent", 13, 2], ["campfire", 5, 1], ["barrel", 8, 2], ["log", 6, 1], ["flag", 6, 1]],
+	"cactus": [["cactus", 34, 2], ["rock", 18, 2], ["dead_tree", 8, 1], ["column_low", 4, 1]],
+	"wood": [["stump", 18, 2], ["log", 13, 1], ["mushroom", 8, 1], ["tent", 2, 1]],
+	"graves": [["grave", 34, 4], ["dead_tree", 16, 1], ["column_low", 5, 1], ["arch", 2, 1]],
+	"stones": [["monolith", 24, 3], ["campfire", 4, 1], ["statue", 2, 1], ["stump", 6, 1]],
+	"tower": [["column_low", 8, 2], ["barrel", 6, 2], ["tent", 4, 1], ["log", 5, 1], ["hay", 5, 2]],
+	"shore": [["reed", 30, 3], ["boat", 7, 1], ["cottage_1", 2, 1], ["barrel", 7, 2], ["log", 6, 1]],
+	"mushroom": [["mushroom", 28, 2], ["stump", 12, 1], ["crystal", 5, 1], ["reed", 8, 2]],
+}
+
+
 func _scenery() -> void:
-	_place("lantern_tower", -3.5, -15.5, 0, 1.0, 3.2)
-	_place("cottage_1", -9.5, -9.0, 35, 1.0, 2.9)
-	_place("cottage_2", 5.5, -12.5, -25, 1.0, 2.9)
-	_place("cottage_1", 2.4, -19.5, -8, 1.0, 2.9)
-	_place("cottage_2", -11.5, -17.0, 60, 1.0, 2.9)
+	var town: Dictionary = VILLAGES[int(scene["village"])]
+	var tw: Vector2 = town["tower"]
+	_place("lantern_tower", tw.x, tw.y, 0, 1.0, 3.2)
+	for q: Array in town["put"]:
+		_place(q[0], q[1], q[2], q[3], 1.0, float(SOLID.get(q[0], 0.7)) * 1.5)
 	_place("lamp_post", 1.4, -8.2, -60, 1.0, 0.5)
 	_place("lamp_post", -4.6, -7.0, 90, 1.0, 0.5)
-	_place("barrel", -6.6, -7.2, 20, 1.0, 0.9)
-	_place("barrel", 7.9, -9.8, 120, 1.0, 0.9)
-	_place("well", 2.6, -11.6, 20, 1.0, 1.4)
-	_place("crops", 10.2, -8.6, -12, 1.0, 2.2)
-	_place("hay", 8.6, -5.6, 30, 1.0, 0.9)
-	_place("hay", 9.8, -5.1, 75, 0.85, 0.8)
-	_place("hay", -9.4, -5.2, 10, 1.0, 0.9)
 	_place("flag", -1.9, -7.9, 0, 1.0, 0.4)
 	_place("flag", 12.6, -1.8, 0, 1.15, 0.4)
 	_place("flag", -12.6, -1.8, 0, 1.15, 0.4)
-	for f: Array in [[8.0, -7.3, 78], [8.3, -10.4, -100], [10.0, -6.7, -12], [12.1, -7.1, -12], [-12.0, -7.2, 15], [-14.0, -7.8, 15], [-7.4, -12.8, 100]]:
-		_place("fence", f[0], f[1], f[2])
 	# Isikli noktalar: x, y, z, yaricap.
-	_lamps = [Vector4(-3.5, 5.4, -15.5, 3.4), Vector4(-1.75, 2.6, 0, 1.0), Vector4(1.75, 2.6, 0, 1.0), Vector4(1.05, 1.2, -8.0, 0.9), Vector4(-4.2, 1.2, -7.0, 0.9)]
+	_lamps = [Vector4(tw.x, 5.4, tw.y, 3.4), Vector4(-1.75, 2.6, 0, 1.0), Vector4(1.75, 2.6, 0, 1.0), Vector4(1.05, 1.2, -8.0, 0.9), Vector4(-4.2, 1.2, -7.0, 0.9)]
+	_theme()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed
 	for x: float in [-27.0, -11.0, 6.0, 23.0]:
 		_place("cliff", x, -27.0 + rng.randf_range(-1, 1), 0, 1.0)
-	_place("cliff", 27, -12, -80)
-	_place("cliff", 29, 6, -90)
-	_place("cliff", 29, 26, -85)
+	if not scene["theme"] == "shore":
+		_place("cliff", 27, -12, -80)
+		_place("cliff", 29, 6, -90)
+		_place("cliff", 29, 26, -85)
 	_place("cliff", -29, -14, 80)
 	var want := (look["trees"] as Dictionary).duplicate()
 	want.merge({"rock": 22, "bush": 34})
@@ -472,6 +579,8 @@ func _scenery() -> void:
 				break
 			var p := Vector3(rng.randf_range(-23, 23), 0, rng.randf_range(-23, 44))
 			if big and absf(p.x) < 11.5 and p.z > -21 and p.z < 25:
+				continue
+			if water_dist(p) < (1.4 if big else 0.4) or not _free(p, 1.6 if big else 0.6):
 				continue
 			if absf(p.z) < 1.4 or _road_dist(p) < (3.6 if big else 2.3):
 				continue
@@ -493,6 +602,50 @@ func _scenery() -> void:
 	_commit_chunks()
 	var area := Hero.BOUNDS.grow(2.0)
 	solids = solids.filter(func(q: Vector3) -> bool: return area.has_point(Vector2(q.x, q.y)))
+
+
+## Temanin yapilari: yoldan, sudan, kule yerlerinden ve birbirinden uzakta.
+func _theme() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _seed * 7
+	if scene.has("mound"):
+		_place("lantern_tower", scene["mound"][0], scene["mound"][1], 30, 0.6, 2.0)
+		_lamps.append(Vector4(scene["mound"][0], height(scene["mound"][0], scene["mound"][1]) + 3.3, scene["mound"][1], 2.2))
+	for t: Array in THEMES[scene["theme"]]:
+		var id: String = t[0]
+		var r := float(SOLID.get(id, 0.5))
+		var left := int(t[1])
+		for tries in 900:
+			if left <= 0:
+				break
+			var p := Vector3(rng.randf_range(-21, 21), 0, rng.randf_range(5, 40))
+			for k in mini(int(t[2]), left):
+				var q := p + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * (r + 1.0) * 1.7 * float(k > 0)
+				var wet := water_dist(q)
+				if id in ["reed", "boat"]:
+					if absf(wet + (0.3 if id == "reed" else 0.2)) > 0.9 or _road_dist(q) < 3.0:
+						continue
+				elif wet < r + 0.6 or _road_dist(q) < r + 2.6:
+					continue
+				if id in ["windmill", "cottage_1", "cottage_2", "arch", "tent"] and (minf(_road_dist(q + Vector3(0, 0, -4)), _road_dist(q + Vector3(0, 0, -8))) < 4.5 or q.z > 34.0):
+					continue   # yuksek yapi arkasindaki yolu kapatmasin
+				if absf(q.x) > 22.0 or not _free(q, r + 0.3):
+					continue
+				_place(id, q.x, q.z, rng.randf() * 360.0 if not id in ["windmill", "statue"] else rng.randf_range(-30, 30), rng.randf_range(0.85, 1.2), r * 1.4)
+				if id == "campfire":
+					_lamps.append(Vector4(q.x, height(q.x, q.z) + 0.7, q.z, 1.8))
+				left -= 1
+
+
+## Kule yerleri ve kati cisimler buradan uzak mi?
+func _free(p: Vector3, r: float) -> bool:
+	for d: Dictionary in b.level["pads"]:
+		if Vector2(p.x - float(d["x"]), p.z - float(d["z"])).length() < r + 2.2:
+			return false
+	for s: Vector3 in solids:
+		if Vector2(p.x - s.x, p.z - s.y).length() < r + s.z + 0.3:
+			return false
+	return true
 
 
 func _road_dist(p: Vector3) -> float:
@@ -517,7 +670,8 @@ func _want_focus() -> Vector3:
 	# Suru hep kadrajda tutmak icin kamera kahramani tam takip etmez.
 	# Kahraman ekranin ortasinin biraz ustunde durur: basparmak onu ortmez.
 	var lead := screen_dir(b.hero.move) * 1.7
-	return Vector3(clampf(p.x * 0.8 + lead.x, -8.6, 8.6), height(p.x, p.z) * 0.8, clampf(p.z * 0.82 + 1.9 + lead.z, -5.5, 20.5))
+	return Vector3(clampf(p.x - clampf(p.x * 0.2, -2.0, 2.0) + lead.x, -18.0, 18.0), height(p.x, p.z) * 0.8,
+		clampf(p.z - clampf(p.z * 0.18, -1.5, 3.4) + 1.9 + lead.z, -14.0, 34.5))
 
 
 func snap_camera() -> void:

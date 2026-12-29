@@ -104,3 +104,5 @@ Reklam ve satın alma yer tutucuları telefonda hiç görünmez (scripts/core/sh
 
 ## Zorluk
 data/levels.json: "tough" tüm düşmanların canını ve hasarını bölüm ilerledikçe artırır, "elite" seçkin askerleri ayarlar.
+- Haritalar: data/levels.json icinde 15 yol (a..o) var; "scenes" her yolun nehrini, tepesini, koyunu ve temasini, "looks" bolge ici renk degisimini verir. Yapilar scripts/battle/props.gd icinde kodla cizilir. 16. bolumden sonra haritalar aynalanir.
+- Gorunur gelistirmeler: scripts/core/hero_model.gd _extras(). Can zirh parcasi, hiz tuy, toplama altin, hasar silah tasi ekler; hepsi kahramanin tek agina katilir, ek cizim cagrisi olmaz. Savasta secilen gucler cevrede donen taslardir (hero.gd _gems).
