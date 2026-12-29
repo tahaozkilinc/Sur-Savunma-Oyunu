@@ -1,4 +1,4 @@
-# Son Fener (Last Lantern) - geçici ad
+# Last Lantern: Tower Defense
 
 Dikey ekran, tek elle oynanan sur savunma oyunu. Godot 4.5, GDScript.
 Durum: 4. aşama (ses ve müzik, görünen ekipman, yol kuleleri, reklam ve mağaza yer tutucuları, son denge).

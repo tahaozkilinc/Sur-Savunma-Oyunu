@@ -1,37 +1,57 @@
-"""Ham kareleri basliklarla cerceveler."""
+"""Ham kareleri magaza resmine cevirir: tam ekran savas ani, ustte koyulasan zemin ve kisa baslik."""
 import os, sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 T = sys.argv[1]
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ios", "store")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 W, H = 1290, 2796
-TEXT = {"tr": ["Suru tek parmakla\nsavun", "Dev patronlara\nkafa tut", "Kahramanını\nbüyüt", "Kulelerini kur,\ndalgaya dayan", "30 bölüm,\nüç bölge"],
-        "en": ["Hold the wall\nwith one thumb", "Stand up to\ngiant bosses", "Grow your\nhero", "Build towers,\noutlast the wave", "30 stages,\nthree regions"]}
-COL = [("ffb12e", "e8542f"), ("e8542f", "8e1f3a"), ("4b86cf", "2b3f9a"), ("6fc7ea", "3a6fc4"), ("5cb866", "1f6b4a")]
+SHOTS = ["spin", "boss", "fire", "volley", "%s_5", "%s_6"]
+TEXT = {"tr": ["Suru tek parmakla savun!", "Kil Kral geldi.\nKaçmak yok!", "Gökten ateş\nyağdır!", "Ok fırtınası\nkopar!", "Kulelerini kur,\norduyu durdur!", "Her seviyede\ndaha güçlü!"],
+        "en": ["Hold the wall with one thumb!", "The Clay King\nis here!", "Rain fire\nfrom the sky!", "Loose a storm\nof arrows!", "Build towers,\nstop the army!", "Stronger with\nevery level!"]}
+TOP = ["1c2b52", "3a1420", "14284f", "4a1c12", "3a2a10", "1c2b52"]   # ust gecisin rengi
 rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-INK = (47, 32, 53)
+INK = (36, 24, 42)
+
+
+def font(dr, t, size, room):
+    while max(dr.textlength(x, font=ImageFont.truetype(os.environ["FONT"], size)) for x in t.split("\n")) > room:
+        size -= 4
+    return ImageFont.truetype(os.environ["FONT"], size)
+
+
+def veil(im, col, y0, y1, top=.94):
+    """Yukaridan asagi eriyen renk perdesi."""
+    m = Image.new("L", (1, H))
+    for y in range(H):
+        k = min(max((y - y0) / (y1 - y0), 0), 1)
+        m.putpixel((0, y), round(255 * top * (1 - k * k * (3 - 2 * k))))
+    im.paste(Image.new("RGB", (W, H), rgb(col)), (0, 0), m.resize((W, H)))
+
+
 for l in TEXT:
-    d = os.path.join(OUT, {"tr": "tr", "en": "en-US"}[l])
+    d = os.path.join(ROOT, "ios", "store", {"tr": "tr", "en": "en-US"}[l])
     os.makedirs(d, exist_ok=True)
     for i, t in enumerate(TEXT[l]):
-        a, b = map(rgb, COL[i])
-        g = Image.new("RGB", (1, H))
-        for y in range(H):
-            k = y / H
-            g.putpixel((0, y), tuple(round(a[c] + (b[c] - a[c]) * k) for c in range(3)))
-        im = g.resize((W, H))
+        n = SHOTS[i]
+        s = Image.open("%s/%s.png" % (T, n % l if "%" in n else n)).convert("RGB")
+        if i < 4:
+            im = ImageEnhance.Contrast(ImageEnhance.Color(s).enhance(1.1)).enhance(1.04)
+            veil(im, TOP[i], 250 if i else 420, 1000 if i else 1250)
+        else:   # arayuz gorunen kareler basligin altina iner
+            im = Image.new("RGB", (W, H), rgb(TOP[i]))
+            im.paste(s, (0, 560))
+            m = Image.new("L", (1, 90))
+            for y in range(90):
+                m.putpixel((0, y), round(255 * (1 - y / 89)))
+            im.paste(Image.new("RGB", (W, 90), rgb(TOP[i])), (0, 560), m.resize((W, 90)))
         dr = ImageDraw.Draw(im)
-        size = 132
-        while max(dr.textlength(x, font=ImageFont.truetype(os.environ["FONT"], size)) for x in t.split("\n")) > W - 130:
-            size -= 4
-        f = ImageFont.truetype(os.environ["FONT"], size)
-        for dy, fill in ((10, INK), (0, (255, 248, 226))):
-            dr.multiline_text((W / 2, 290 + dy), t, font=f, fill=fill, anchor="mm", align="center", spacing=-6, stroke_width=12, stroke_fill=INK)
-        s = Image.open("%s/%s_%d.png" % (T, l, i + 1)).convert("RGB")
-        w = 1090
-        s = s.resize((w, round(s.height * w / s.width)), Image.LANCZOS)
-        m = Image.new("L", s.size, 0)
-        ImageDraw.Draw(m).rounded_rectangle((0, 0, w, s.height + 200), 90, fill=255)
-        x, y = (W - w) // 2, 530
-        dr.rounded_rectangle((x - 18, y - 18, x + w + 18, H + 200), 108, fill=INK)
-        im.paste(s, (x, y), m)
+        if i == 0:
+            g = Image.open(os.path.join(ROOT, "assets", "ui", "logo.png")).convert("RGBA")
+            w = 1130
+            g = g.resize((w, round(g.height * w / g.width)), Image.LANCZOS)
+            im.paste(g, ((W - w) // 2, 130), g)
+            y, f = 925, font(dr, t, 104, W - 150)
+        else:
+            y, f = 330, font(dr, t, 158, W - 120)
+        for dy, fill in ((12, INK), (0, (255, 214, 92) if i == 0 else (255, 248, 226))):
+            dr.multiline_text((W / 2, y + dy), t, font=f, fill=fill, anchor="mm", align="center", spacing=-14, stroke_width=13, stroke_fill=INK)
         im.save("%s/%d.png" % (d, i + 1), optimize=True)

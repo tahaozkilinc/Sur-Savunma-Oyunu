@@ -11,5 +11,5 @@ for w in audio.worklet audio.position.worklet; do cp build/web/index.$w.js build
 gzip -9 -n -c build/web/index.wasm > build/site/engine.bin
 W=$(wc -c < build/web/index.wasm); P=$(wc -c < build/web/index.pck)
 sed "s|/\*SIZES\*/{}|{\"engine.wasm\":$W,\"game.bin\":$P}|" web/index.html > build/site/index.html
-cp assets/ui/logo_tr.png build/site/logo.png
+cp assets/ui/logo.png build/site/logo.png
 ls -l build/site

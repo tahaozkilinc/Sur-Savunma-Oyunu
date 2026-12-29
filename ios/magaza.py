@@ -1,5 +1,6 @@
 """App Store sayfasini TASLAK olarak doldurur: metinler, kategori, ekran goruntuleri, derleme.
-Yalnizca bos alanlari yazar, elle girilmis bir seyi degistirmez. Incelemeye GONDERMEZ.
+Bos alanlari yazar. Dolu alanlardan yalnizca bizim eski metnimiz (OLD) ve bizim yukledigimiz N.png
+resimleri yenilenir; elle girilmis bir seye dokunmaz. Incelemeye GONDERMEZ.
 Kullanim: python ios/magaza.py [--deneme]   (--deneme: hicbir sey yazmadan ne yapacagini soyler)"""
 import glob, hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import jwt
@@ -11,6 +12,11 @@ DRY = "--deneme" in sys.argv
 OPEN = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
 key = open(os.environ["KEY_PATH"]).read()
 fails = 0
+# Daha once bu betikle yazilan metinler: birebir ayniysa yenisiyle degisir.
+OLD = {"name": ["Son Fener: Kale Savunması", "Last Lantern: Castle Defense", "Son Fener", "Kale Savunması", "KaleSavunması", "Kale Savunmasi"],
+       "keywords": ["kule,savunma,strateji,sur,savaş,patron,okçu,büyücü,savaşçı,çevrimdışı,internetsiz,tek el,ordu",
+                    "tower,strategy,wall,hero,boss,archer,mage,warrior,offline,no wifi,one hand,army,wave,survival"]}
+SWAP = [("Son Fener, tek parmak", "Last Lantern, tek parmak"), ("Last Lantern is a castle defense game", "Last Lantern is a tower defense game")]
 
 
 class Refused(Exception):
@@ -60,7 +66,14 @@ def localize(kind, parent_kind, parent_id, rel, locale, want, have):
     if row is None:
         return write("%s %s (yeni dil)" % (rel, locale), "POST", kind, {"data": {"type": kind, "attributes": dict(want, locale=locale),
                      "relationships": {rel: {"data": {"type": parent_kind, "id": parent_id}}}}})
-    need = {k: v for k, v in want.items() if not row["attributes"].get(k)}
+    now = row["attributes"]
+    need = {k: v for k, v in want.items() if not now.get(k) or (now[k] in OLD.get(k, []) and now[k] != v)}
+    if now.get("description") and "description" in want:   # yalniz oyunun adi degisir, metnin gerisi kalir
+        d = now["description"]
+        for a, b in SWAP:
+            d = d.replace(a, b)
+        if d != now["description"]:
+            need["description"] = d
     if need:
         write("%s %s: %s" % (rel, locale, ", ".join(need)), "PATCH", "%s/%s" % (kind, row["id"]), {"data": {"type": kind, "id": row["id"], "attributes": need}})
     else:
@@ -73,14 +86,21 @@ def screenshots(loc_id, locale):
     kind = "APP_IPHONE_67"
     sets = get("appStoreVersionLocalizations/%s/appScreenshotSets" % loc_id)
     s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == kind), None)
-    if s and get("appScreenshotSets/%s/appScreenshots" % s["id"]):
-        print("Ekran goruntuleri var, dokunulmadi:", locale)
-        return
+    old = get("appScreenshotSets/%s/appScreenshots" % s["id"]) if s else []
+    if old:
+        sums = [hashlib.md5(open(f, "rb").read()).hexdigest() for f in files]
+        if [o["attributes"].get("sourceFileChecksum") for o in old] == sums:
+            print("Ekran goruntuleri zaten guncel:", locale)
+            return
+        if not all(re.fullmatch(r"\d+\.png", o["attributes"]["fileName"] or "") for o in old):
+            print("Elle yuklenmis ekran goruntuleri var, dokunulmadi:", locale)
+            return
     if not s:
         s = write("ekran goruntusu grubu " + locale, "POST", "appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
                   "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}})
     if not s:
         return
+    done = 0
     for f in files:
         raw = open(f, "rb").read()
         d = write("%s %s" % (locale, os.path.basename(f)), "POST", "appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": os.path.basename(f), "fileSize": len(raw)},
@@ -90,7 +110,14 @@ def screenshots(loc_id, locale):
         for op in d["attributes"]["uploadOperations"]:
             rq = urllib.request.Request(op["url"], method=op["method"], data=raw[op["offset"]:op["offset"] + op["length"]], headers={h["name"]: h["value"] for h in op["requestHeaders"]})
             urllib.request.urlopen(rq, timeout=120).read()
+        done += 1
         write("   yukleme onayi", "PATCH", "appScreenshots/" + d["id"], {"data": {"type": "appScreenshots", "id": d["id"], "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(raw).hexdigest()}}})
+    # Eskiler ancak yenilerin hepsi yuklenince silinir.
+    if old and done == len(files):
+        for o in old:
+            write("eski resim silindi %s %s" % (locale, o["attributes"]["fileName"]), "DELETE", "appScreenshots/" + o["id"], None)
+    elif old:
+        print("::warning::Yeni resimlerin hepsi yuklenemedi, eskiler duruyor:", locale)
 
 
 text = json.load(open(os.path.join(HERE, "store", "metin.json"), encoding="utf-8"))

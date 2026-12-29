@@ -1,5 +1,5 @@
 """Logo ve uygulama simgesi (Blender Cycles).
-/opt/blender/bin/python art/logo.py icon|shield|sword_l|sword_r|tr|en CIKTI.png [ornek]
+/opt/blender/bin/python art/logo.py icon|shield|sword_l|sword_r|text CIKTI.png [ornek]
 Fikir: sovalye armasi. Capraz kilic, mavi kalkan, tepesinde fener yanan altin kule.
 Katmanlari birlestirmek icin: art/logo_join.py. Yazi: Cinzel (SIL OFL 1.1)."""
 import math, os, sys
@@ -204,7 +204,7 @@ def word(t, size, z, y, m, arc=0.0, ext=.16):
     cu = bpy.data.curves.new("t", "FONT")
     cu.body, cu.size = t, size
     cu.font = bpy.data.fonts.load(os.path.join(HERE, "cinzel-900.ttf"))
-    cu.align_x, cu.extrude, cu.bevel_depth, cu.bevel_resolution = "CENTER", ext, .035, 3
+    cu.align_x, cu.extrude, cu.bevel_depth, cu.bevel_resolution = "CENTER", ext, .035 if size > 2 else .006, 3   # kucuk yazida genis pah harfi bozar
     cu.space_character = 1.04
     o = bpy.data.objects.new("t", cu)
     sc.collection.objects.link(o)
@@ -297,7 +297,7 @@ def layer(part):
     elif part in ("sword_l", "sword_r"):
         sword(-1 if part[-1] == "l" else 1, 3.75)
     else:
-        name(*{"tr": ("SON FENER", "KALE SAVUNMASI"), "en": ("LAST LANTERN", "CASTLE DEFENSE")}[part])
+        name("LAST LANTERN", "TOWER DEFENSE")
     lights()
     camera((0, -26, 4.0), (0, 0, 2.98), 12.2, 1100, 676)
     sc.render.film_transparent = True

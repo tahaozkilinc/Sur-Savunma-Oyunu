@@ -1,11 +1,11 @@
 """Logo katmanlarini birlestirir: python3 art/logo_join.py KATMAN_KLASORU
-assets/ui/logo_tr.png, logo_en.png, docs/logo.png ve acilis icin assets/ui/intro_*.png yazar."""
+assets/ui/logo.png, docs/logo.png ve acilis icin assets/ui/intro_*.png yazar."""
 import os, sys
 from PIL import Image, ImageFilter
 
 src = sys.argv[1]
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-L = {n: Image.open(os.path.join(src, n + ".png")).convert("RGBA") for n in ("shield", "sword_l", "sword_r", "tr", "en")}
+L = {n: Image.open(os.path.join(src, n + ".png")).convert("RGBA") for n in ("shield", "sword_l", "sword_r", "text")}
 
 
 def over(base, top, blur=9, dark=.55, dy=8):
@@ -20,12 +20,10 @@ def over(base, top, blur=9, dark=.55, dy=8):
     return Image.alpha_composite(b, top)
 
 
-for t in ("tr", "en"):
-    im = L["sword_l"]
-    for n in ("sword_r", "shield", t):
-        im = over(im, L[n])
-    im.save("assets/ui/logo_%s.png" % t)
-    if t == "tr":
-        im.save("docs/logo.png")
+im = L["sword_l"]
+for n in ("sword_r", "shield", "text"):
+    im = over(im, L[n])
+im.save("assets/ui/logo.png")
+im.save("docs/logo.png")
 for n, im in L.items():
     im.save("assets/ui/intro_%s.png" % n)

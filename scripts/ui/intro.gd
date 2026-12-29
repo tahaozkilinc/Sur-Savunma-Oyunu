@@ -25,10 +25,6 @@ static func wanted() -> bool:
 	return true
 
 
-static func _lang() -> String:
-	return "tr" if TranslationServer.get_locale().begins_with("tr") else "en"
-
-
 static func _image(id: String) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = load("res://assets/ui/%s.png" % id)
@@ -39,7 +35,7 @@ static func _image(id: String) -> TextureRect:
 
 
 static func logo() -> TextureRect:
-	return _image("logo_" + _lang())
+	return _image("logo")
 
 
 ## Menudeki yeri; acilis da ayni yere iner.
@@ -71,7 +67,7 @@ func _ready() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
 	_fit(v.x * 0.96, Vector2(v.x * 0.02, v.y * 0.43 - v.x * 0.295))
-	for id: String in ["sword_l", "sword_r", "shield", _lang()]:
+	for id: String in ["sword_l", "sword_r", "shield", "text"]:
 		var r := _image("intro_" + id)
 		r.size = SIZE
 		r.pivot_offset = {"shield": Vector2(550, 215), "sword_l": Vector2(550, 270), "sword_r": Vector2(550, 270)}.get(id, Vector2(550, 480))
@@ -130,7 +126,7 @@ func _process(dt: float) -> void:
 		sw.scale = Vector2.ONE * lerpf(0.5, 1.0, o)
 	# Yazi one dogru carpar.
 	var w := clampf((_t - 1.08) / 0.32, 0.0, 1.0)
-	var tx: TextureRect = _parts[_lang()]
+	var tx: TextureRect = _parts["text"]
 	tx.modulate.a = minf(w * 4.0, 1.0)
 	tx.scale = Vector2.ONE * lerpf(1.9, 1.0, _out(w, 1.1))
 	for id: String in _parts:
