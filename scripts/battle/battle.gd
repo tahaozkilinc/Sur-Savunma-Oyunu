@@ -23,6 +23,7 @@ var gold := 0
 var time := 0.0
 var kills := 0
 var upgrades := 0       # bu savasta yukseltilen kule sayisi
+var feeding: BuildPad   # altinin aktigi kule: yakindakilerin en yakini
 var over := false
 var wave := 0            # baslamis dalga sayisi
 var wave_timer := 0.0
@@ -176,6 +177,17 @@ func _tick_towers(dt: float) -> void:
 
 
 func _tick_pads(dt: float) -> void:
+	feeding = null
+	var near := INF
+	for p in pads:
+		if p.active and p.built == 0 and p._hero_on():
+			feeding = null   # yeni kule ya da tamir yerinde duruyor
+			break
+		if p.can_grow() and p.hero_near():
+			var d := hero.position.distance_squared_to(p.position)
+			if d < near:
+				near = d
+				feeding = p
 	for p in pads:
 		p.tick(dt)
 	wall.tick(dt)
@@ -338,7 +350,12 @@ func on_kill(e: EnemySystem.Enemy) -> void:
 		loot.append(it)
 		fx.spark(e.pos + Vector3.UP * 1.5, 7.0)
 		fx.wave(e.pos, 6.0, Color("ffd23e"))
-		fx.text(e.pos + Vector3.UP * 3.0, tr("I_" + it.get_slice(":", 0)), Color(GameData.items["colors"][int(it.get_slice(":", 1))]).lightened(0.3), 64)
+		var ld := LootDrop.new()
+		ld.b = self
+		ld.key = it
+		ld.position = e.pos
+		add_child(ld)
+		Sfx.buzz(120)
 		_slow = 0.35
 		Sfx.play("boom", 3.0, 0.7)
 		pick_music.call_deferred()
@@ -346,6 +363,8 @@ func on_kill(e: EnemySystem.Enemy) -> void:
 	while xp >= xp_need():
 		xp -= xp_need()
 		xp_level += 1
+		fx.text(hero.position + Vector3.UP * 3.0, "%s %d!" % [tr("LEVEL"), xp_level], Color("d9c2ff"), 72)
+		Sfx.buzz(40)
 		_pending_picks += 1
 
 
@@ -387,12 +406,15 @@ func _offer() -> void:
 	fx.spark(hero.position + Vector3.UP * 1.5, 5.0)
 	fx.wave(hero.position, 4.0, Color("ffd23e"))
 	if bot:
-		take_power(list.pick_random())
+		take_power(TestBot.choose(list))
 	else:
 		hud.show_powers(list)
 
 
 func take_power(id: String) -> void:
+	# Dolu guc secilirse hak yanmaz: yerine sinirsiz guc verilir.
+	if int(powers.get(id, 0)) >= int(GameData.powers["list"][id]["max"]):
+		id = "x_might"
 	powers[id] = int(powers.get(id, 0)) + 1
 	var p: Dictionary = GameData.powers["list"][id]
 	var list: Array = []

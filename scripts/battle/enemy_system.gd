@@ -237,7 +237,8 @@ func hurt(e: Enemy, dmg: float, from: Vector3, crit := false, pierce := false) -
 	e.flash = 1.0
 	Sfx.play("crit" if crit else "hit")
 	var c := e.pos + Vector3.UP * e.height * 0.6
-	b.fx.text(e.pos + Vector3.UP * (e.height + 0.2), str(int(dmg)), Color("ffb02e") if crit else Color("fff6d8"), 58 if crit else (38 if dmg < 20 else 48))
+	if SaveData.numbers:
+		b.fx.text(e.pos + Vector3.UP * (e.height + 0.2), str(int(dmg)), Color("ffb02e") if crit else Color("fff6d8"), 58 if crit else (38 if dmg < 20 else 48))
 	b.fx.spark(c + (from - e.pos).normalized() * e.radius * 0.6, 0.9)
 	if e.hp <= 0.0:
 		_die(e, from)

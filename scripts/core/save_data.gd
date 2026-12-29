@@ -4,6 +4,8 @@ extends Node
 const PATH := "user://save.json"
 const BACKUP := "user://save.bak"
 const VERSION := 3
+const HEAT_MIN := -0.15
+const HEAT_MAX := 0.6
 
 var ember := 0
 var hero := "warrior"
@@ -17,12 +19,13 @@ var best := {}          # {"endless": dalga}
 var days := {}          # {"gift": "2026-01-31", ...} gunluk oduller
 var chests := {}        # {"green_valley:0": 1}
 var last := 1           # haritada secili bolum
-var locale := ""
 var owned := {}         # {"no_ads": 1} tek seferlik satin almalar
 var ads := {}           # {"day": "2026-01-31", "ember": 2} bugun izlenen reklamlar
 var sound := 0.8         # efekt seviyesi, 0-1; 0 = kapali
 var music := 0.8         # muzik seviyesi
-var fast := false       # sabit dusuk grafik kalitesi
+var numbers := true     # savasta hasar sayilari
+var shake := true       # telefon titresimi
+var heat := 0.0         # kendini ayarlayan zorluk: kolay kazanana dusman sertlesir
 var enabled := true     # test botu kayda dokunmaz
 
 
@@ -32,8 +35,6 @@ func _ready() -> void:
 			enabled = false
 	if enabled and not _read(PATH):
 		_read(BACKUP)
-	if locale != "":
-		TranslationServer.set_locale(locale)
 
 
 func _read(path: String) -> bool:
@@ -46,8 +47,10 @@ func _read(path: String) -> bool:
 	hero = str(d.get("hero", "warrior"))
 	if not hero in GameData.heroes["order"]:
 		hero = "warrior"
-	locale = str(d.get("locale", ""))
-	fast = bool(d.get("fast", false))
+	numbers = bool(d.get("numbers", true))
+	shake = bool(d.get("shake", true))
+	var he: Variant = d.get("heat", 0.0)
+	heat = clampf(he, HEAT_MIN, HEAT_MAX) if he is float or he is int else 0.0
 	sound = _level(d.get("sound"))
 	music = _level(d.get("music"))
 	owned = {}
@@ -81,6 +84,9 @@ func _read(path: String) -> bool:
 	var st := _dict(d, "stars")
 	for k: String in st:
 		stars[k] = clampi(int(st[k]), 0, 3)
+	if not d.has("heat"):
+		# Eski kayit: rahat kazandigi bolum sayisina gore basla.
+		heat = minf(0.02 * stars.values().count(3), 0.15)
 	best = {}
 	for k: String in _dict(d, "best"):
 		best[k] = maxi(int(d["best"][k]), 0)
@@ -117,7 +123,7 @@ func store() -> void:
 		push_warning("Kayit yazilamadi: %s" % FileAccess.get_open_error())
 		return
 	f.store_string(JSON.stringify({"version": VERSION, "ember": ember, "hero": hero, "upgrades": upgrades, "items": items,
-		"equip": equip, "talents": talents, "account_xp": account_xp, "stars": stars, "best": best, "days": days, "chests": chests, "last": last, "locale": locale, "fast": fast,
+		"equip": equip, "talents": talents, "account_xp": account_xp, "stars": stars, "best": best, "days": days, "chests": chests, "last": last, "numbers": numbers, "shake": shake, "heat": heat,
 		"sound": sound, "music": music, "owned": owned, "ads": ads}))
 	f.close()
 
@@ -153,15 +159,6 @@ func buy(h: String, stat: String) -> bool:
 	upgrades[h][stat] = level_of(h, stat) + 1
 	store()
 	return true
-
-
-## Tek dugmeyle gelisim: en geride kalan ozellik sirayla artar.
-func next_stat(h: String) -> String:
-	var best := ""
-	for k: String in GameData.heroes["upgrades"]["order"]:
-		if cost(h, k) >= 0 and (best == "" or level_of(h, k) < level_of(h, best)):
-			best = k
-	return best
 
 
 # ------------------------------------------------------------- degerler
@@ -261,6 +258,37 @@ func add_item(key: String, n := 1) -> void:
 func wear(key: String) -> void:
 	equip[slot_of(key)] = key
 	store()
+
+
+func unwear(slot: String) -> void:
+	equip.erase(slot)
+	store()
+
+
+## Tek sayida guc: her gelistirme, esya ve yetenek bunu artirir. eq verilirse o esyalarla hesaplanir.
+func power(h: String, eq: Variant = null) -> int:
+	var keep := equip
+	if eq != null:
+		equip = eq
+	var s := stats(h)
+	equip = keep
+	var shots0 := float((GameData.heroes[h]["stats"] as Dictionary).get("shots", 1))
+	var hit := float(s["damage"]) * float(s["attack_speed"]) / float(s["attack_interval"])
+	hit *= (1.0 + float(s["crit"]) * (float(s["crit_power"]) - 1.0)) * (1.0 + 0.4 * (float(s["shots"]) - shots0))
+	var p := hit * 2.0 + float(s["hp"]) * 0.35 / (1.0 - float(s["armor"]) * 0.6)
+	p += float(s["speed"]) * 5.0 + float(s["pickup_radius"]) * 4.0 + float(s["range"]) * 3.0 + float(s["splash"]) * 10.0 + float(s["arc"]) * 0.1
+	p += float(s["thorns"]) * 25.0 + float(s["heal_kill"]) * 8.0 + float(s["gold_bonus"]) * 80.0 + float(s["stun"]) * 20.0
+	p += float(s["special_power"]) * 10.0 + (40.0 - float(s["special_need"])) * 1.2
+	p += (float(s["tower_damage"]) - 1.0) * 60.0 + (float(s["tower_speed"]) - 1.0) * 60.0 + (float(s["wall_hp"]) - 1.0) * 50.0
+	p += (float(s["repair"]) - 1.0) * 12.0 + float(s["wall_regen"]) * 5000.0 + float(s["start_gold"])
+	return roundi(p)
+
+
+## Bu esya takilsa guc ne kadar degisir?
+func power_gain(h: String, key: String) -> int:
+	var eq := equip.duplicate()
+	eq[slot_of(key)] = key
+	return power(h, eq) - power(h)
 
 
 ## Birlestirmeye girebilecek parcalar: ayni yuva, ayni kademe.
@@ -433,9 +461,13 @@ func _give(gain: int, list: Array) -> Dictionary:
 	return {"ember": gain, "loot": list, "points": 0}
 
 
+## Yuvanin ilk esyasi kendiliginden takilir. Oyuncu yuvayi bilerek bosalttiysa dokunulmaz.
 func _receive(k: String) -> void:
+	var first := true
+	for o: String in items:
+		first = first and slot_of(o) != slot_of(k)
 	add_item(k)
-	if not equip.has(slot_of(k)):
+	if first:
 		equip[slot_of(k)] = k
 
 
@@ -497,6 +529,10 @@ func finish_battle(pick: Dictionary, won: bool, n_stars: int, kills: int, waves:
 		for i in int(bo["items"]):
 			loot.append(roll_item())
 	ember += gain
+	if mode == "campaign":
+		# Zorlanmadan kazananin bir sonraki savasi sertlesir, kaybedeninki yumusar.
+		var hc: Dictionary = GameData.levels["heat"]
+		heat = clampf(heat + (float(hc["win"][n_stars - 1]) if won else float(hc["lose"])), HEAT_MIN, HEAT_MAX)
 	account_xp += int(bonus.call(x))
 	for i in loot:
 		_receive(i)
@@ -518,9 +554,14 @@ func pretend(n: int) -> void:
 	equip = {}
 	talents = {}
 	stars = {}
+	heat = 0.0
 	for i in range(1, n):
 		var loot: Array[String] = [roll_item(), roll_item()]
 		finish_battle({"mode": "campaign", "n": i}, true, 2, 170, 6, loot)
+	heat = 0.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--heat="):
+			heat = float(a.trim_prefix("--heat="))
 	while true:
 		var pickd := ""
 		for k: String in ["damage", "hp", "speed", "pickup_radius"]:

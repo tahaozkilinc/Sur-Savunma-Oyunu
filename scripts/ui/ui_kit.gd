@@ -101,6 +101,39 @@ static func badge(icon: String, px: float, col: Color) -> PanelContainer:
 	return p
 
 
+## Esyanin o kahramandaki resmi, kademe renginde kare icinde.
+static func item(key: String, px: float, hero := "") -> PanelContainer:
+	var p := card(Color(GameData.items["colors"][SaveData.rarity(key)]).lightened(0.12), int(px * 0.2), int(maxf(px * 0.06, 6)))
+	(p.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(px * 0.09)
+	p.custom_minimum_size = Vector2(px, px)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := TextureRect.new()
+	t.texture = item_art(key, hero)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(t)
+	return p
+
+
+static func item_art(key: String, hero := "") -> Texture2D:
+	return load("res://assets/items/%s_%s.png" % [hero if hero else SaveData.hero, key.get_slice(":", 0)])
+
+
+## Silahlarin adi kahramana gore degisir: balta, asa, yay.
+static func item_name(key: String, hero := "") -> String:
+	var id := "I_" + key.get_slice(":", 0)
+	var own := "%s_%s" % [id, hero if hero else SaveData.hero]
+	var t := str(TranslationServer.translate(own))
+	return t if t != own else str(TranslationServer.translate(id))
+
+
+static func item_grade(key: String) -> String:
+	return str(TranslationServer.translate("R%d" % SaveData.rarity(key)))
+
+
 ## Degistiricileri okunur satira cevirir: "Hasar +%12, Kritik +%4".
 static func describe(cfg: Dictionary, k: float) -> String:
 	var out := PackedStringArray()
@@ -124,6 +157,11 @@ class Pips:
 	var n := 3
 	var on := 0
 	var col := Color("ffab2e")
+	var next := false       # siradaki kutu yanip soner
+
+	func _process(_dt: float) -> void:
+		if next:
+			queue_redraw()
 
 	func _init(total: int, filled: int, color := Color("ffab2e")) -> void:
 		n = total
@@ -138,7 +176,10 @@ class Pips:
 		for i in n:
 			var r := Rect2(x0 + i * w + 3, 2, w - 6, size.y - 4)
 			draw_rect(r, INK)
-			draw_rect(r.grow(-3), col if i < on else Color("bba98a"))
+			var c := col if i < on else Color("bba98a")
+			if next and i == on:
+				c = c.lerp(Color("fff3c0"), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))
+			draw_rect(r.grow(-3), c)
 
 
 ## Efekt ve muzik seviyesi cubuklari. song(): o an calmasi gereken parca.
@@ -157,6 +198,25 @@ static func sound_rows(v: BoxContainer, song: Callable) -> void:
 				Sfx.play("coin"))
 		s.released.connect(SaveData.store)
 		v.add_child(s)
+
+
+## Savasta ve ana menude ayni ayarlar: muzik, efekt, titresim, hasar sayilari.
+static func setting_rows(v: BoxContainer, song: Callable) -> void:
+	sound_rows(v, song)
+	for k: String in ["shake", "numbers"]:
+		var bt := button("", GREEN, 44, Vector2(0, 116))
+		var show := func() -> void:
+			var on: bool = SaveData.get(k)
+			bt.text = "%s: %s" % [TranslationServer.translate("SET_" + k), TranslationServer.translate("ON" if on else "OFF")]
+			paint(bt, GREEN if on else Color("a99c88"))
+		show.call()
+		bt.pressed.connect(func() -> void:
+			SaveData.set(k, not SaveData.get(k))
+			SaveData.store()
+			show.call()
+			if k == "shake":
+				Sfx.buzz(60))
+		v.add_child(bt)
 
 
 ## Parmakla suruklenen ses cubugu. Simgeye dokununca susar ya da geri acilir.

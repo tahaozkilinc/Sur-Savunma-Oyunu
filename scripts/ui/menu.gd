@@ -28,6 +28,7 @@ var _page: Control
 var _nav: Control
 var _sheet_top := 0.0
 var _picked := ""      # ekipman sayfasinda secili parca
+var _trying := false   # canta esyasina dokununca kahramanin ustunde denenir
 var _vp: SubViewport   # arayuz buraya cizilir; yalnizca degisince yenilenir
 var _view: TextureRect
 var _shine: ColorRect
@@ -248,7 +249,7 @@ func _process(dt: float) -> void:
 			_heroes[i].process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
 		if not on:
 			continue
-		_heroes[i].dress(_outfit(), SaveData.hero_level(_order[i]))
+		_heroes[i].dress(_outfit(), SaveData.hero_level(_order[i]), SaveData.upgrades.get(_order[i], {}))
 		_heroes[i].set_run(0.0, dt)
 		var pop := _boost if i == _index else 0.0
 		_heroes[i].rotation.y = -0.25 + sin(_t * 0.6) * 0.18 + (smoothstep(0.0, 1.0, pop) * TAU if pop > 0.0 else 0.0)
@@ -270,7 +271,7 @@ func _process(dt: float) -> void:
 
 ## Takili esyalar; ekipman sayfasinda secilen parca uzerinde denenir.
 func _outfit() -> Dictionary:
-	if tab != "items" or _picked == "":
+	if tab != "items" or _picked == "" or not _trying:
 		return SaveData.equip
 	var eq := SaveData.equip.duplicate()
 	eq[SaveData.slot_of(_picked)] = _picked
@@ -558,7 +559,13 @@ func _home() -> void:
 	ps.content_margin_left = 40
 	ps.content_margin_right = 40
 	plate.add_child(UiKit.text("%s   %s %d" % [tr(id + "_NAME"), tr("LEVEL"), SaveData.hero_level(id)], 46, Color.WHITE, 12))
-	v.add_child(plate)
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 14)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(plate)
+	line.add_child(_power_plate(id))
+	v.add_child(line)
 	var n := SaveData.last
 	var st := UiKit.button("", UiKit.PAPER, 40, Vector2(0, 168))
 	st.pressed.connect(open.bind("map"), CONNECT_DEFERRED)
@@ -593,6 +600,28 @@ func _home() -> void:
 	_go = UiKit.button(tr("BATTLE"), UiKit.YELLOW, 88, Vector2(0, 186))
 	_go.pressed.connect(play)
 	v.add_child(_go)
+
+
+## Toplam guc ve bunun ne kadarinin ekipmandan geldigi.
+func _power_plate(id: String) -> PanelContainer:
+	var p := UiKit.card(Color("4a3a55"), 30, 10)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := p.get_theme_stylebox("panel") as StyleBoxFlat
+	s.content_margin_top = 2
+	s.content_margin_bottom = 8
+	s.content_margin_left = 24
+	s.content_margin_right = 28
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(row)
+	row.add_child(_center(Icon.make("swords", 52, Color("ffd23e"))))
+	var all := SaveData.power(id)
+	row.add_child(UiKit.text("%s %d" % [tr("POWER"), all], 46, Color("ffd23e"), 12))
+	var gear := all - SaveData.power(id, {})
+	if gear > 0:
+		row.add_child(UiKit.text("+%d %s" % [gear, tr("TAB_ITEMS").to_lower()], 32, Color("a8f08a"), 10))
+	return p
 
 
 func _center(c: Control) -> Control:
@@ -661,25 +690,7 @@ func _close_popup() -> void:
 
 func _settings() -> void:
 	var v := _open_popup(tr("SETTINGS"))
-	var items := [
-		["LANGUAGE", Color("4b86cf"), func() -> void:
-			SaveData.locale = "en" if TranslationServer.get_locale().begins_with("tr") else "tr"
-			TranslationServer.set_locale(SaveData.locale)],
-		["DETAIL_OFF" if SaveData.fast else "DETAIL_ON", UiKit.GREEN, func() -> void:
-			SaveData.fast = not SaveData.fast
-			Quality.reset()],
-	]
-	if not OS.has_feature("mobile"):
-		items.append(["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void: GameData.show_fps = not GameData.show_fps])
-	UiKit.sound_rows(v, func() -> String: return "menu")
-	for it: Array in items:
-		var bt := UiKit.button(tr(it[0]), it[1], 48, Vector2(0, 124))
-		bt.pressed.connect(func() -> void:
-			(it[2] as Callable).call()
-			SaveData.store()
-			rebuild()
-			_settings(), CONNECT_DEFERRED)
-		v.add_child(bt)
+	UiKit.setting_rows(v, func() -> String: return "menu")
 	var pb := UiKit.button(tr("PRIVACY"), Color("6b5878"), 48, Vector2(0, 124))
 	pb.pressed.connect(_privacy, CONNECT_DEFERRED)
 	v.add_child(pb)
@@ -771,7 +782,7 @@ func _reward(title: String, g: Dictionary) -> void:
 	ei.custom_minimum_size = Vector2(150, 150)
 	_reward_cell(row, ei, "+%d" % g["ember"], Color("e06a1b"))
 	for k: String in g["loot"]:
-		_reward_cell(row, UiKit.badge(SaveData.item_cfg(k)["icon"], 150, _item_color(k)), "%s (%s)" % [tr("I_" + k.get_slice(":", 0)), tr("R%d" % SaveData.rarity(k))], _item_color(k).darkened(0.3))
+		_reward_cell(row, UiKit.item(k, 190), "%s (%s)" % [UiKit.item_name(k), UiKit.item_grade(k)], _item_color(k).darkened(0.3))
 	var cl := UiKit.button(tr("TAKE"), UiKit.YELLOW, 56, Vector2(0, 140))
 	cl.pressed.connect(_close_popup, CONNECT_DEFERRED)
 	v.add_child(cl)
@@ -951,7 +962,7 @@ func _sheet(h: float) -> VBoxContainer:
 
 func _hero_page() -> void:
 	var id: String = _order[_index]
-	var v := _sheet(1000)
+	var v := _sheet(1140)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 14)
 	v.add_child(tabs)
@@ -963,8 +974,11 @@ func _hero_page() -> void:
 	var lv := SaveData.hero_level(id)
 	var tier := HeroModel.tier(lv)
 	var col := Color(GameData.heroes[id]["color"])
-	var head := UiKit.text("%s %d" % [tr("LEVEL"), lv], 64)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 40)
+	head.add_child(UiKit.text("%s %d" % [tr("LEVEL"), lv], 58))
+	head.add_child(UiKit.text("%s %d" % [tr("POWER"), SaveData.power(id)], 58, Color("d9761a")))
 	v.add_child(head)
 	# Yol: dort kiyafet. Siradakine ne kadar kaldigi cubukta gorunur.
 	var road := OutfitRoad.new()
@@ -978,63 +992,98 @@ func _hero_page() -> void:
 			next = "%s %d: %s" % [tr("LEVEL"), int(m["level"]), tr("NEW_LOOK") + " + " + tr("%s_M%d" % [id, int(m["level"])])]
 			break
 	var nl := UiKit.wrap(UiKit.text(next, 32, Color("2f8a45")), true)
-	nl.custom_minimum_size.y = 84
+	nl.custom_minimum_size.y = 50
 	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(nl)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	v.add_child(row)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	v.add_child(grid)
 	var s := SaveData.stats(id)
-	var stat := SaveData.next_stat(id)
 	for k: String in GameData.heroes["upgrades"]["order"]:
-		var c := UiKit.card(Color("ffe39a") if k == stat else UiKit.SAND, 28, 6)
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(c)
-		var cv := VBoxContainer.new()
-		cv.alignment = BoxContainer.ALIGNMENT_CENTER
-		c.add_child(cv)
-		var bg := UiKit.badge({"hp": "heart", "damage": "sword", "speed": "boot", "pickup_radius": "magnet"}[k], 92,
-			{"hp": Color("e8573f"), "damage": Color("f08a2c"), "speed": Color("3f9fe0"), "pickup_radius": Color("9a5cf0")}[k])
-		bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cv.add_child(bg)
-		for line: Array in [[tr("UP_" + k), 28, Color("6b5346")], ["%.1f" % float(s[k]) if k in ["speed", "pickup_radius"] else str(roundi(float(s[k]))), 44, UiKit.INK]]:
-			var l := UiKit.text(line[0], line[1], line[2])
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			cv.add_child(l)
-		if k == _grown:
-			bg.pivot_offset = Vector2(46, 46)
-			bg.scale = Vector2.ONE * 1.5
-			bg.create_tween().tween_property(bg, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		grid.add_child(_stat_card(id, k, float(s[k]), tier))
 	_grown = ""
-	var cost := SaveData.cost(id, stat) if stat else -1
+
+
+## Bir ozellik: su anki deger, bir sonraki deger, fiyat. Karta dokununca guclenir.
+func _stat_card(id: String, k: String, now: float, tier: int) -> Button:
+	var cost := SaveData.cost(id, k)
 	var can := cost >= 0 and SaveData.ember >= cost
-	var bt := UiKit.button("", UiKit.GREEN if can else Color("a99c88"), 40, Vector2(0, 190))
+	var have := SaveData.level_of(id, k)
+	var col: Color = {"hp": Color("e8573f"), "damage": Color("f08a2c"), "speed": Color("3f9fe0"), "pickup_radius": Color("9a5cf0")}[k]
+	var bt := UiKit.button("", Color("fff0c4") if can else UiKit.SAND, 40, Vector2(0, 306))
+	bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bt.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(bt)
-	var bv := HBoxContainer.new()
-	bv.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bv.offset_bottom = -12
-	bv.alignment = BoxContainer.ALIGNMENT_CENTER
-	bv.add_theme_constant_override("separation", 22)
-	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bt.add_child(bv)
-	bv.add_child(UiKit.text(tr("GROW") if cost >= 0 else tr("MAX"), 68, Color.WHITE, 16))
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 20
+	v.offset_right = -20
+	v.offset_top = 14
+	v.offset_bottom = -22
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bt.add_child(v)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(row)
+	var bg := UiKit.badge({"hp": "heart", "damage": "sword", "speed": "boot", "pickup_radius": "magnet"}[k], 104, col)
+	row.add_child(bg)
+	var tx := VBoxContainer.new()
+	tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.alignment = BoxContainer.ALIGNMENT_CENTER
+	tx.add_theme_constant_override("separation", -6)
+	tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(tx)
+	tx.add_child(UiKit.text(tr("UP_" + k), 42))
+	var per := float(GameData.heroes["upgrades"]["per_level"][k])
+	var then := now * (1.0 + per * (have + 1)) / (1.0 + per * have)
+	var show := func(x: float) -> String: return "%.1f" % x if k in ["speed", "pickup_radius"] else str(roundi(x))
+	var vals := HBoxContainer.new()
+	vals.add_theme_constant_override("separation", 10)
+	vals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tx.add_child(vals)
+	vals.add_child(UiKit.text(show.call(now), 42, Color("6b5346")))
+	if cost >= 0:
+		vals.add_child(_center(Icon.make("right", 26, Color("2f8a45"))))
+		vals.add_child(UiKit.text(show.call(then), 42, Color("2f8a45")))
+	v.add_child(UiKit.wrap(UiKit.text(tr("WHY_" + k), 27, Color("8a6a4f")), true))
+	v.add_child(UiKit.Pips.new(int(GameData.heroes["upgrades"]["max"]), have, col))
+	var pay := UiKit.card(UiKit.GREEN if can else Color("a99c88"), 24, 7)
+	var ps := pay.get_theme_stylebox("panel") as StyleBoxFlat
+	ps.content_margin_top = 0
+	ps.content_margin_bottom = 5
+	pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(pay)
+	var pr := HBoxContainer.new()
+	pr.alignment = BoxContainer.ALIGNMENT_CENTER
+	pr.add_theme_constant_override("separation", 10)
+	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pay.add_child(pr)
 	if cost >= 0:
 		var ic := Hud.EmberIcon.new()
-		ic.custom_minimum_size = Vector2(76, 76)
+		ic.custom_minimum_size = Vector2(46, 46)
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bv.add_child(ic)
-		bv.add_child(UiKit.text(str(cost), 68, Color.WHITE if can else Color("ffd0c4"), 16))
+		pr.add_child(ic)
+	pr.add_child(UiKit.text(str(cost) if cost >= 0 else tr("MAX"), 42, Color.WHITE, 12))
+	if k == _grown:
+		bg.pivot_offset = Vector2(52, 52)
+		bg.scale = Vector2.ONE * 1.5
+		bg.create_tween().tween_property(bg, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	bt.pressed.connect(func() -> void:
-		if stat == "" or not SaveData.buy(id, stat):
+		if not SaveData.buy(id, k):
 			return
-		_grown = stat
+		_grown = k
 		var up := HeroModel.tier(SaveData.hero_level(id)) > tier
 		_heroes[_index].special()
 		_boost = 1.0 if up else 0.55
 		Sfx.play("merge" if up else "upgrade")
 		rebuild(), CONNECT_DEFERRED)
+	return bt
 
 
 ## Dort kiyafetli gelisim yolu.
@@ -1070,87 +1119,30 @@ func _item_color(key: String) -> Color:
 
 
 func _items_page() -> void:
-	var v := _sheet(960)
+	var v := _sheet(1130)
 	var slots := HBoxContainer.new()
 	slots.add_theme_constant_override("separation", 14)
 	v.add_child(slots)
 	if not SaveData.items.has(_picked):
 		_picked = ""
+		_trying = false
 		for s: String in SaveData.equip:
 			_picked = SaveData.equip[s]
 			break
 		if _picked == "" and not SaveData.items.is_empty():
 			_picked = SaveData.items.keys()[0]
+	# Ustte: kahramanin uzerindekiler.
 	for s: String in GameData.items["slots"]:
-		var key: String = SaveData.equip.get(s, "")
-		var bt := UiKit.button("", _item_color(key).lightened(0.35) if key else UiKit.SAND, 34, Vector2(0, 208))
-		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slots.add_child(bt)
-		var c := VBoxContainer.new()
-		c.set_anchors_preset(Control.PRESET_FULL_RECT)
-		c.offset_bottom = -10
-		c.alignment = BoxContainer.ALIGNMENT_CENTER
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bt.add_child(c)
-		c.add_child(UiKit.badge(SaveData.item_cfg(key)["icon"] if key else "lock", 112, _item_color(key) if key else Color("b9ab95")))
-		var l := UiKit.text(tr(s), 34)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		c.add_child(l)
-		if key:
-			bt.pressed.connect(func() -> void:
-				_picked = key
-				rebuild(), CONNECT_DEFERRED)
+		slots.add_child(_slot_card(s))
 	if _picked == "":
 		var em := UiKit.wrap(UiKit.text(tr("NO_ITEMS"), 40, Color("8a6a4f")), true)
 		em.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		em.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		v.add_child(em)
 		return
-	var info := UiKit.card(UiKit.SAND, 30, 6)
-	info.custom_minimum_size.y = 262
-	v.add_child(info)
-	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 6)
-	info.add_child(iv)
-	iv.add_child(UiKit.text("%s (%s)" % [tr("I_" + _picked.get_slice(":", 0)), tr("R%d" % SaveData.rarity(_picked))], 42, _item_color(_picked).darkened(0.25)))
-	var dl := UiKit.wrap(UiKit.text(UiKit.describe(SaveData.item_cfg(_picked), SaveData.item_scale(_picked)), 34, Color("6b5346")))
-	dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	iv.add_child(dl)
-	var br := HBoxContainer.new()
-	br.add_theme_constant_override("separation", 14)
-	iv.add_child(br)
-	var worn: bool = SaveData.equip.get(SaveData.slot_of(_picked), "") == _picked
-	var wb := UiKit.button(tr("EQUIPPED") if worn else tr("EQUIP"), Color("a99c88") if worn else UiKit.GREEN, 38, Vector2(0, 92))
-	wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wb.pressed.connect(func() -> void:
-		SaveData.wear(_picked)
-		Sfx.play("equip")
-		_heroes[_index].special()
-		rebuild(), CONNECT_DEFERRED)
-	br.add_child(wb)
-	var ok := SaveData.can_merge(_picked)
-	var top := SaveData.rarity(_picked) >= (GameData.items["scale"] as Array).size() - 1
-	var mb := UiKit.button(tr("MAX") if top else "%s %d/%d" % [tr("MERGE"), mini(SaveData.merge_pool(_picked), 3), int(GameData.items["merge_count"])], UiKit.PURPLE if ok else Color("a99c88"), 38, Vector2(0, 92))
-	mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mb.pressed.connect(func() -> void:
-		var out := SaveData.merge(_picked)
-		if out:
-			_picked = out
-			Sfx.play("merge")
-			_heroes[_index].special()
-			rebuild(), CONNECT_DEFERRED)
-	br.add_child(mb)
-	if SaveData.can_melt(_picked):
-		var xb := UiKit.button("%s +%d" % [tr("MELT"), int(GameData.items["melt"][SaveData.rarity(_picked)])], Color("e8733f"), 38, Vector2(0, 92))
-		xb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		xb.pressed.connect(func() -> void:
-			if SaveData.melt(_picked) > 0:
-				Sfx.play("coin")
-				if not SaveData.items.has(_picked):
-					_picked = ""
-				rebuild(), CONNECT_DEFERRED)
-		br.add_child(xb)
-	v.add_child(UiKit.wrap(UiKit.text(tr("MERGE_HINT"), 28, Color("8a6a4f")), true))
+	_item_info(v)
+	var hl := UiKit.text(tr("BAG"), 34, Color("6b5346"))
+	v.add_child(hl)
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1163,23 +1155,162 @@ func _items_page() -> void:
 	var keys: Array = SaveData.items.keys()
 	keys.sort_custom(func(a: String, c: String) -> bool: return SaveData.rarity(a) > SaveData.rarity(c) if SaveData.rarity(a) != SaveData.rarity(c) else a < c)
 	for k: String in keys:
-		var bt := UiKit.button("", _item_color(k), 34, Vector2(150, 150))
-		bt.mouse_filter = Control.MOUSE_FILTER_PASS
-		if k == _picked:
-			for st: String in ["normal", "hover"]:
-				(bt.get_theme_stylebox(st) as StyleBoxFlat).border_color = Color("ffd23e")
-		var ic := Icon.make(SaveData.item_cfg(k)["icon"], 90)
-		ic.position = Vector2(30, 24)
-		ic.size = Vector2(90, 90)
-		bt.add_child(ic)
-		if int(SaveData.items[k]) > 1:
-			var n := UiKit.text("x%d" % SaveData.items[k], 34, Color.WHITE, 12)
-			n.position = Vector2(88, 94)
-			bt.add_child(n)
+		grid.add_child(_bag_cell(k))
+
+
+func _art(key: String, box: Rect2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = UiKit.item_art(key)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.position = box.position
+	t.size = box.size
+	return t
+
+
+## Ustteki uc yuva: ne takili, ne bos.
+func _slot_card(s: String) -> Button:
+	var key: String = SaveData.equip.get(s, "")
+	var bt := UiKit.button("", _item_color(key).lightened(0.35) if key else Color("d9cbb0"), 34, Vector2(0, 236))
+	bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var c := VBoxContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.offset_bottom = -12
+	c.offset_left = 8
+	c.offset_right = -8
+	c.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_theme_constant_override("separation", -4)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bt.add_child(c)
+	c.add_child(UiKit.wrap(UiKit.text(tr(s), 30, Color("6b5346")), true))
+	if key:
+		var a := _art(key, Rect2())
+		a.custom_minimum_size = Vector2(120, 116)
+		c.add_child(a)
+	else:
+		var e := Icon.make({"weapon": "sword", "armor": "armor", "ring": "ring"}[s], 100, Color("b3a38a"))
+		e.custom_minimum_size = Vector2(120, 116)
+		c.add_child(e)
+	c.add_child(UiKit.wrap(UiKit.text(UiKit.item_name(key) if key else tr("EMPTY"), 29, UiKit.INK if key else Color("9a8a74")), true))
+	if key:
 		bt.pressed.connect(func() -> void:
-			_picked = k
+			_picked = key
+			_trying = false
 			rebuild(), CONNECT_DEFERRED)
-		grid.add_child(bt)
+	return bt
+
+
+## Secili esya: resmi, adi, etkisi, guce katkisi ve dugmeleri.
+func _item_info(v: VBoxContainer) -> void:
+	var slot := SaveData.slot_of(_picked)
+	var worn: bool = SaveData.equip.get(slot, "") == _picked
+	var hero: String = _order[_index]
+	var info := UiKit.card(UiKit.SAND, 30, 6)
+	v.add_child(info)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 14)
+	info.add_child(iv)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 22)
+	iv.add_child(row)
+	row.add_child(UiKit.item(_picked, 176))
+	var tx := VBoxContainer.new()
+	tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.alignment = BoxContainer.ALIGNMENT_CENTER
+	tx.add_theme_constant_override("separation", -4)
+	row.add_child(tx)
+	tx.add_child(UiKit.text(UiKit.item_name(_picked), 44))
+	tx.add_child(UiKit.text("%s, %s" % [tr(slot), UiKit.item_grade(_picked).to_lower()], 30, _item_color(_picked).darkened(0.35)))
+	tx.add_child(UiKit.wrap(UiKit.text(UiKit.describe(SaveData.item_cfg(_picked), SaveData.item_scale(_picked)), 32, Color("6b5346"))))
+	var gain := 0
+	if worn:
+		var off := SaveData.equip.duplicate()
+		off.erase(slot)
+		gain = SaveData.power(hero) - SaveData.power(hero, off)
+	else:
+		gain = SaveData.power_gain(hero, _picked)
+	var say := tr("GIVES") % gain if worn else tr("WOULD") % ["+" if gain >= 0 else "", gain]
+	tx.add_child(UiKit.text(say, 36, Color("2f8a45") if gain >= 0 else Color("c8402c")))
+	var br := HBoxContainer.new()
+	br.add_theme_constant_override("separation", 14)
+	iv.add_child(br)
+	var wb := UiKit.button(tr("TAKE_OFF") if worn else tr("EQUIP"), Color("d9573f") if worn else UiKit.GREEN, 38, Vector2(0, 96))
+	wb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wb.pressed.connect(func() -> void:
+		if worn:
+			SaveData.unwear(slot)
+		else:
+			SaveData.wear(_picked)
+			_heroes[_index].special()
+		_trying = false
+		Sfx.play("equip")
+		rebuild(), CONNECT_DEFERRED)
+	br.add_child(wb)
+	var ok := SaveData.can_merge(_picked)
+	var top := SaveData.rarity(_picked) >= (GameData.items["scale"] as Array).size() - 1
+	var mb := UiKit.button(tr("MAX") if top else "%s %d/%d" % [tr("MERGE"), mini(SaveData.merge_pool(_picked), 3), int(GameData.items["merge_count"])], UiKit.PURPLE if ok else Color("a99c88"), 38, Vector2(0, 96))
+	mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mb.pressed.connect(func() -> void:
+		var out := SaveData.merge(_picked)
+		if out:
+			_picked = out
+			Sfx.play("merge")
+			_heroes[_index].special()
+			rebuild(), CONNECT_DEFERRED)
+	br.add_child(mb)
+	if SaveData.can_melt(_picked):
+		var xb := UiKit.button("%s +%d" % [tr("MELT"), int(GameData.items["melt"][SaveData.rarity(_picked)])], Color("e8733f"), 38, Vector2(0, 96))
+		xb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		xb.pressed.connect(func() -> void:
+			if SaveData.melt(_picked) > 0:
+				Sfx.play("coin")
+				if not SaveData.items.has(_picked):
+					_picked = ""
+				rebuild(), CONNECT_DEFERRED)
+		br.add_child(xb)
+	iv.add_child(UiKit.wrap(UiKit.text(tr("MERGE_HINT"), 26, Color("8a6a4f")), true))
+
+
+## Cantadaki esya: resmi, adedi, takiliysa yesil tik, guclendirecekse yesil ok.
+func _bag_cell(k: String) -> Button:
+	var bt := UiKit.button("", _item_color(k).lightened(0.12), 34, Vector2(150, 150))
+	bt.mouse_filter = Control.MOUSE_FILTER_PASS
+	if k == _picked:
+		for st: String in ["normal", "hover"]:
+			var sb := bt.get_theme_stylebox(st) as StyleBoxFlat
+			sb.border_color = Color("ffd23e")
+			sb.set_border_width_all(9)
+	bt.add_child(_art(k, Rect2(16, 12, 118, 118)))
+	if int(SaveData.items[k]) > 1:
+		var n := UiKit.text("x%d" % SaveData.items[k], 34, Color.WHITE, 12)
+		n.position = Vector2(92, 96)
+		bt.add_child(n)
+	var worn: bool = SaveData.equip.get(SaveData.slot_of(k), "") == k
+	if worn or SaveData.power_gain(_order[_index], k) > 0:
+		var m := Mark.new()
+		m.worn = worn
+		m.position = Vector2(26, 28)
+		bt.add_child(m)
+	bt.pressed.connect(func() -> void:
+		_picked = k
+		_trying = true
+		rebuild(), CONNECT_DEFERRED)
+	return bt
+
+
+## Yesil tik: takili. Sari ok: takarsan guclenirsin.
+class Mark:
+	extends Control
+	var worn := false
+
+	func _draw() -> void:
+		HudDraw.disc(self, Vector2.ZERO, 24, UiKit.INK)
+		HudDraw.disc(self, Vector2.ZERO, 19, Color("3fae52") if worn else Color("ffb21f"))
+		if worn:
+			Icon.paint(self, "check", Vector2.ZERO, 14)
+		else:
+			Icon._poly(self, Vector2.ZERO, 14.0, Color.WHITE, [0, -0.9, 0.85, 0.0, 0.32, 0.0, 0.32, 0.85, -0.32, 0.85, -0.32, 0.0, -0.85, 0.0])
 
 
 func _talents_page() -> void:

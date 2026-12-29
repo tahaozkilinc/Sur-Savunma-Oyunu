@@ -8,27 +8,13 @@ const STEPS: Array[float] = [1.0, 0.85, 0.7, 0.58]
 static var step := 0
 static var locked := false
 
-static var _me: Quality
-
 var _t := 0.0
 var _n := 0
 var _before := 0.0
 
 
 func _ready() -> void:
-	_me = self
-	if SaveData.fast and not locked:
-		step = 2
 	_apply()
-
-
-## Ayarlardan kalite degisince cagrilir.
-static func reset() -> void:
-	locked = false
-	step = 2 if SaveData.fast else 0
-	if is_instance_valid(_me):
-		_me._before = 0.0
-		_me._apply()
 
 
 func _apply() -> void:

@@ -14,6 +14,7 @@ class Coin:
 	var to := Vector3.ZERO
 
 const MAX := 420
+const BIG := 1.45      # altin uzaktan da belli olsun
 
 var b: Battle
 var list: Array[Coin] = []
@@ -129,7 +130,7 @@ func tick(dt: float) -> void:
 					c.state = 9
 					removed = true
 		if c.state != 9:
-			_pool.add(Transform3D(Basis.from_euler(c.r), c.p))
+			_pool.add(Transform3D(Basis.from_euler(c.r).scaled(Vector3.ONE * BIG), c.p))
 	_pool.end()
 	if _dirty:
 		_dirty = false
@@ -137,8 +138,8 @@ func tick(dt: float) -> void:
 		_rest_blob.begin()
 		for c in list:
 			if c.state == 1:
-				_rest.add(Transform3D(Basis.from_euler(c.r), c.p))
-				_rest_blob.add(Transform3D(Basis.from_scale(Vector3(0.36, 1, 0.3)), Vector3(c.p.x - 0.09, 0.05, c.p.z - 0.05)))
+				_rest.add(Transform3D(Basis.from_euler(c.r).scaled(Vector3.ONE * BIG), c.p + Vector3.UP * 0.05))
+				_rest_blob.add(Transform3D(Basis.from_scale(Vector3(0.52, 1, 0.44)), Vector3(c.p.x - 0.09, 0.05, c.p.z - 0.05)))
 		_rest.end()
 		_rest_blob.end()
 	if removed:

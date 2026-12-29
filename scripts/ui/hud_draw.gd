@@ -68,8 +68,14 @@ func _draw() -> void:
 		var col := Color("5fb4ff") if k > 0.5 else (Color("ffb52e") if k > 0.25 else Color("ff4b3a"))
 		_bar(cam.unproject_position(Vector3(0, 4.3, 0)), 260, 26, k, col)
 	if b.hero.alive:
-		if b.hero.hp < b.hero.max_hp:
-			_bar(cam.unproject_position(b.hero.position + Vector3.UP * 2.25), 90, 14, b.hero.hp / b.hero.max_hp, Color("6fe06a"))
+		# Kahramanin ustunde: can (yesil) ve savas ici seviye (mor), solda seviye sayisi.
+		var hp := cam.unproject_position(b.hero.position + Vector3.UP * 2.3)
+		draw_rect(Rect2(hp + Vector2(-52, -12), Vector2(116, 32)), Color(0.13, 0.1, 0.18, 0.85))
+		draw_rect(Rect2(hp + Vector2(-26, -8), Vector2(86.0 * clampf(b.hero.hp / b.hero.max_hp, 0.0, 1.0), 12)), Color("6fe06a"))
+		draw_rect(Rect2(hp + Vector2(-26, 8), Vector2(86.0 * clampf(float(b.xp) / b.xp_need(), 0.0, 1.0), 8)), Color("b08bff"))
+		_dot(hp + Vector2(-48, 4), 27, Color("2a1d3d"))
+		_dot(hp + Vector2(-48, 4), 22, Color("8f6bff"))
+		_queue(hp + Vector2(-48, 15), str(b.xp_level), 32, Color.WHITE, 1.0)
 	elif not b.over:
 		var c := cam.unproject_position(Hero.HOME + Vector3.UP * 1.0)
 		_dot(c, 62, Color(0.1, 0.13, 0.16, 0.65))
@@ -79,7 +85,7 @@ func _draw() -> void:
 		var l: float = e["l"]
 		_queue(cam.unproject_position(e["p"]), e["s"], int(e["z"] * (1.0 + clampf(l - 0.55, 0, 1) * 3.0)), e["c"], clampf(l * 4.0, 0, 1))
 	_flush()
-	_grow_buttons(cam)
+	_grow_signs(cam)
 	if hud._hurt > 0.0:
 		var a := hud._hurt * 0.35
 		var red := Color(1, 0.1, 0.05, a)
@@ -96,83 +102,55 @@ func _draw() -> void:
 	_offscreen(cam)
 
 
-## Kule yukseltme dugmeleri: [yer, BuildPad]. Cizerken doldurulur, dokunurken okunur.
-var _grow: Array[Array] = []
+## Kulelerin altindaki fiyat levhalari: kalan altin ve dolan cubuk. Dokunulmaz, yaklasilir.
 static var _pill_on: StyleBoxFlat
 static var _pill_off: StyleBoxFlat
+var _hint: BuildPad
 const PILL := Vector2(176, 78)
 
 
-func _grow_buttons(cam: Camera3D) -> void:
+func _grow_signs(cam: Camera3D) -> void:
 	var b := hud.b
-	_grow.clear()
 	if b.over:
 		return
 	if _pill_on == null:
-		_pill_on = UiKit.style(UiKit.GREEN, 38, 9)
+		_pill_on = UiKit.style(UiKit.GREEN, 38, 0)
 		_pill_off = UiKit.style(Color(0.16, 0.18, 0.22, 0.8), 30, 0)
 		_pill_off.set_border_width_all(0)
-	var area := Rect2(Vector2(105, 330), size - Vector2(210, 330 + 90))
-	var far: BuildPad = null
-	var t := Time.get_ticks_msec() / 1000.0
+	# Ilk yukseltmeye kadar en yakin uygun kulede "Yaklas!" yazar.
+	_hint = null
+	if b.upgrades == 0 and b.feeding == null:
+		var near := INF
+		for p in b.pads:
+			var d := b.hero.position.distance_squared_to(p.position)
+			if p.can_grow() and b.gold >= p.remaining() and d < near:
+				near = d
+				_hint = p
 	for p in b.pads:
-		if not p.can_grow():
-			continue
-		var at := cam.unproject_position(p.position) + Vector2(0, 34)
-		var can := b.gold >= p.cost()
-		if area.grow(60).has_point(at):
-			_pill(_clear(at), p, can, t)
-		elif can and (far == null or p.cost() < far.cost()):
-			far = p
-	# Ekran disindakilerden en ucuzu kenarda durur; dugmeler ust uste binmez.
-	if far:
-		var at := _clear(cam.unproject_position(far.position) + Vector2(0, 34))
-		for g in _grow:
-			if absf(at.x - g[0].x) < PILL.x and absf(at.y - g[0].y) < PILL.y + 10:
-				at.y = g[0].y - PILL.y - 14
-		_pill(at, far, true, t)
+		if p.can_grow():
+			_pill(cam.unproject_position(p.position) + Vector2(0, 34), p, b.feeding == p)
 	_flush()
 
 
-## Dugmeyi ekranin icinde ve ozel vurus dugmesinin disinda tutar.
-func _clear(at: Vector2) -> Vector2:
-	at = at.clamp(Vector2(105, 330), size - Vector2(105, 90))
-	var special := Rect2(hud.special.position - Vector2(1, 1) * (SpecialButton.R * 1.25 + 95.0), Vector2(900, 900))
-	if special.has_point(at):
-		at.y = special.position.y
-	return at
-
-
-func _pill(at: Vector2, p: BuildPad, can: bool, t: float) -> void:
-	var k := 1.0 + 0.05 * sin(t * 6.0) if can else 0.72
+func _pill(at: Vector2, p: BuildPad, live: bool) -> void:
+	var can := hud.b.gold >= p.remaining()
+	var k := 1.12 if live else (0.95 if can else 0.72)
 	var s := PILL * k
 	var r := Rect2(at - s / 2, s)
-	draw_style_box(_pill_on if can else _pill_off, r)
-	if can:
-		_grow.append([at, p])
-		if hud.b.upgrades == 0:
-			_queue(at + Vector2(0, 92), tr("TAP"), 46, Color("fff3d2"), 1.0)
-	else:
-		# Altin biriktikce dolan cubuk.
-		var f := clampf(float(hud.b.gold) / p.cost(), 0.0, 1.0)
-		draw_rect(Rect2(r.position + Vector2(16, s.y - 13), Vector2((s.x - 32) * f, 6)), Color("ffd23e"))
-	var a := at + Vector2(-s.x * 0.30, -4 * k)
-	var c := Color.WHITE if can else Color(1, 1, 1, 0.55)
-	draw_colored_polygon(PackedVector2Array([a + Vector2(0, -24) * k, a + Vector2(24, 2) * k, a + Vector2(10, 2) * k, a + Vector2(10, 22) * k, a + Vector2(-10, 22) * k, a + Vector2(-10, 2) * k, a + Vector2(-24, 2) * k]), c)
-	_queue(at + Vector2(s.x * 0.14, 12 * k), str(p.cost()), int(50 * k), Color("fff0b0") if can else Color("d8cfc0"), 1.0)
-
-
-## Dokunulan yerde yukseltilebilir kule varsa yukseltir.
-func tap(at: Vector2) -> bool:
-	var best: BuildPad = null
-	var bd := 125.0
-	for g in _grow:
-		# Dugme ya da ustundeki kulenin govdesi.
-		var d := minf(at.distance_to(g[0]), at.distance_to(g[0] + Vector2(0, -105)))
-		if d < bd:
-			bd = d
-			best = g[1]
-	return best != null and best.grow()
+	draw_style_box(_pill_on if can or live else _pill_off, r)
+	if p == _hint:
+		_queue(at + Vector2(0, 88), tr("COME"), 42, Color("fff3d2"), 1.0)
+	if p.paid > 0 or live or not can:
+		# Kuleye akan altin sari dolar; akmadan once eldeki altin gorunur.
+		var f := clampf(float(p.paid if p.paid > 0 or live else hud.b.gold) / p.cost(), 0.0, 1.0)
+		var h := 14.0 if live else 7.0
+		var g := Rect2(r.position + Vector2(18, s.y - h - 8), Vector2(s.x - 36, h))
+		draw_rect(g, Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(g.position, Vector2(g.size.x * f, h)), Color("ffd23e"))
+	var a := at + Vector2(-s.x * 0.30, -6 * k)
+	var c := Color.WHITE if can or live else Color(1, 1, 1, 0.55)
+	draw_colored_polygon(PackedVector2Array([a + Vector2(0, -22) * k, a + Vector2(22, 2) * k, a + Vector2(9, 2) * k, a + Vector2(9, 18) * k, a + Vector2(-9, 18) * k, a + Vector2(-9, 2) * k, a + Vector2(-22, 2) * k]), c)
+	_queue(at + Vector2(s.x * 0.14, 9 * k), str(p.remaining()), int(48 * k), Color("fff0b0") if can or live else Color("d8cfc0"), 1.0)
 
 
 ## Yazi hep tek boyda uretilir, buyume donusumle yapilir. Her boy icin yeni

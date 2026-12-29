@@ -44,6 +44,6 @@ func _pick() -> Vector3:
 			return c.p + Vector3.UP * 0.4
 	elif b.upgrades == 0:
 		for p in b.pads:
-			if p.can_grow() and b.gold >= p.cost():
+			if p.can_grow() and b.gold >= p.remaining():
 				return p.position + Vector3.UP * 4.0
 	return Vector3.INF

@@ -136,6 +136,9 @@ static func paint(ci: CanvasItem, icon: String, c: Vector2, r: float, col := Col
 			for s: float in [-1.0, 1.0]:
 				ci.draw_line(c + Vector2(s * 0.55, -0.14) * r, c + Vector2(s * 0.55, 0.45) * r, col, w * 1.7)
 				ci.draw_line(c + Vector2(s * 0.55, 0.55) * r, c + Vector2(s * 0.55, 0.8) * r, Color(col, col.a * 0.6), w * 1.7)
+		"ring":
+			ci.draw_arc(c + Vector2(0, 0.18) * r, r * 0.6, 0, TAU, 28, col, w * 1.1, true)
+			_disc(ci, c + Vector2(0, -0.5) * r, r * 0.32, col)
 		"hammer":
 			_poly(ci, c, r, col, [-0.75, -0.3, -0.2, -0.85, 0.45, -0.25, 0.2, 0.0, 0.0, -0.05, -0.45, 0.15])
 			ci.draw_line(c + Vector2(-0.05, -0.05) * r, c + Vector2(0.75, 0.8) * r, col, w * 1.3, true)

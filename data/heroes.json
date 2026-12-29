@@ -4,7 +4,7 @@
     "model": "warrior", "color": "3f86ee",
     "attack": "melee", "special": "whirl",
     "stats": {
-      "hp": 170, "damage": 17, "attack_interval": 0.55, "range": 3.1, "arc": 150,
+      "hp": 170, "damage": 17.5, "attack_interval": 0.55, "range": 3.1, "arc": 150,
       "speed": 6.9, "pickup_radius": 3.4, "armor": 0.35, "stun": 0.0,
       "special_need": 34, "special_radius": 3.8, "special_power": 2.6
     },
@@ -18,7 +18,7 @@
     "model": "mage", "color": "9a5cf0",
     "attack": "orb", "special": "starfall",
     "stats": {
-      "hp": 95, "damage": 15, "attack_interval": 0.8, "range": 6.6, "splash": 1.5,
+      "hp": 100, "damage": 16.5, "attack_interval": 0.8, "range": 6.6, "splash": 1.5,
       "speed": 6.5, "pickup_radius": 3.7, "armor": 0.0, "shots": 1,
       "special_need": 34, "special_radius": 2.2, "special_power": 1.7, "special_count": 5
     },
@@ -32,7 +32,7 @@
     "model": "ranger", "color": "3db36c",
     "attack": "arrow", "special": "volley",
     "stats": {
-      "hp": 115, "damage": 13, "attack_interval": 0.4, "range": 7.8, "crit": 0.15,
+      "hp": 110, "damage": 12.2, "attack_interval": 0.4, "range": 7.8, "crit": 0.15,
       "speed": 7.4, "pickup_radius": 3.4, "armor": 0.0, "shots": 3,
       "special_need": 34, "special_power": 1.8, "special_count": 9
     },

@@ -14,6 +14,7 @@ var _pop := 0.0
 var _model: Node3D
 var _shadow: Node3D
 var _head: Node3D
+var _fed := 0.0           # altin geldikce hafifce ziplar
 var frozen := 0.0        # patron dondurmasi (sn)
 
 
@@ -31,7 +32,16 @@ func set_level(lv: int) -> void:
 	_shadow = b.world.add_shadow(_model)
 
 
+func feed() -> void:
+	if _fed <= 0.0:
+		_fed = 1.0
+
+
 func tick(dt: float) -> void:
+	if _fed > 0.0 and _pop <= 0.0:
+		_fed = maxf(_fed - dt * 7.0, 0.0)
+		var q := 1.0 + 0.07 * sin(_fed * PI)
+		_model.scale = Vector3(q, 2.0 - q, q)
 	if frozen > 0.0:
 		frozen -= dt
 		b.world.glow(position + Vector3.UP * 2.6, 2.4, Color(0.4, 0.8, 1.0))

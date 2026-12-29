@@ -1,9 +1,11 @@
 class_name BuildPad
 extends Node3D
 ## Yerdeki fiyatli alan. Uzerinde durunca altin akar, dolunca insa olur.
-## Kurulduktan sonra yanina gitmek gerekmez: kuleye (ya da fiyat dugmesine) dokununca yukselir.
+## Kurulan kulenin yakinina gelince altin kuleye akar, dolunca kule yukselir.
 
 const HALF := 1.05
+const REACH := 3.4        # kuleye bu kadar yaklasmak yeter
+const REACH_ARCHER := 1.6 # okcu yeri kahramanin evine yakin: yanlislikla akmasin
 
 var b: Battle
 var cfg: Dictionary
@@ -16,6 +18,7 @@ var _stand := 0.0
 var _flow := 0.0
 var _appear := 0.0
 var _t := 0.0
+var _pulse := 0.0
 var _label: Label3D
 var _coin: Node3D
 var _icon: Node3D
@@ -89,16 +92,44 @@ func can_grow() -> bool:
 	return active and built > 0 and type != "repair"
 
 
-func grow() -> bool:
+func reach() -> float:
+	return REACH if is_tower() else REACH_ARCHER
+
+
+func hero_near() -> bool:
+	var d := b.hero.position - position
+	return b.hero.alive and Vector2(d.x, d.z).length() < reach()
+
+
+## Yakindaki kuleye altin akisi.
+func _feed(dt: float) -> void:
+	if not can_grow() or b.feeding != self:
+		_stand = 0.0
+		return
+	_stand += dt
+	_pulse -= dt
+	if _pulse <= 0.0 and b.gold > 0:
+		_pulse = 0.7
+		b.fx.wave(position, reach(), Color(1.0, 0.85, 0.3))
+	if _stand < 0.25 or b.gold <= 0:
+		return
 	var c := cost()
-	if not can_grow() or b.gold < c:
-		return false
-	b.gold -= c
-	b.upgrades += 1
-	for i in 6:
-		b.coins.pay(position + Vector3(cos(i * TAU / 6.0) * 2.2, 3.5, sin(i * TAU / 6.0) * 2.2), position + Vector3.UP)
-	_complete()
-	return true
+	_flow += dt * maxf(c / 1.3, 24.0)
+	var n := mini(mini(int(_flow), b.gold), remaining())
+	_flow -= int(_flow)
+	if n <= 0:
+		return
+	paid += n
+	b.gold -= n
+	Sfx.play("coin", -5.0, 0.8 + 0.7 * float(paid) / c)
+	var top := position + Vector3.UP * (2.2 if is_tower() else 1.0)
+	b.coins.pay(b.hero.position + Vector3(randf_range(-0.3, 0.3), 1.2, randf_range(-0.3, 0.3)), top)
+	if tower:
+		tower.feed()
+	if remaining() <= 0:
+		b.upgrades += 1
+		Sfx.buzz(50)
+		_complete()
 
 
 func _is_available() -> bool:
@@ -154,6 +185,7 @@ func tick(dt: float) -> void:
 			_stand = 0.0
 	if built > 0:
 		_frame.visible = false
+		_feed(dt)
 		return
 	_appear = move_toward(_appear, 1.0 if active else 0.0, dt * 4.0)
 	_frame.scale = Vector3.ONE * maxf(_appear, 0.01) * (1.0 + sin(_appear * PI) * 0.2)

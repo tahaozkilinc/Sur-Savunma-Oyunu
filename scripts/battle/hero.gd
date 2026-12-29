@@ -47,7 +47,7 @@ func _ready() -> void:
 	_model = HeroModel.create(cfg["model"], true)
 	_model.scale = Vector3.ONE * 0.92
 	add_child(_model)
-	_model.dress(SaveData.equip, SaveData.hero_level(id))
+	_wear()
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	var r := float(stats["range"])
@@ -66,11 +66,20 @@ func _ready() -> void:
 	add_child(_ring)
 
 
+## Kalici gelistirmeler ve savasta secilen hasar gucleri silahta gorunur.
+func _wear() -> void:
+	var up: Dictionary = (SaveData.upgrades.get(id, {}) as Dictionary).duplicate()
+	up["damage"] = int(up.get("damage", 0)) + 2 * int(b.powers.get("damage", 0))
+	up["speed"] = int(up.get("speed", 0)) + 3 * int(b.powers.get("swift", 0))
+	_model.dress(SaveData.equip, SaveData.hero_level(id), up)
+
+
 ## Yeni guc secilince degerler tazelenir.
 func refresh(s: Dictionary, heal: float) -> void:
 	var grow := float(s["hp"]) - max_hp
 	stats = s
 	max_hp = float(s["hp"])
+	_wear()
 	if alive:
 		hp = minf(hp + maxf(grow, 0.0) + max_hp * heal, max_hp)
 	_size_ring()

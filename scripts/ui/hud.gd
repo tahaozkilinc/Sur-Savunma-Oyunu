@@ -15,9 +15,6 @@ var _hurt := 0.0
 var _touch := -1
 var _origin := Vector2.ZERO
 var _knob := Vector2.ZERO
-var _down := Vector2.ZERO   # parmagin ilk degdigi yer: kisa dokunus kule yukseltir
-var _down_t := 0.0
-var _moved := false
 var _fps: Label
 var _pause: Control
 var _shown := -1
@@ -229,9 +226,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var t := ev as InputEventScreenTouch
 		if t.pressed and special.hit(t.position):
 			special.fire(b.hero)
-		elif t.pressed and _touch >= 0:
-			_draw.tap(t.position)   # bir parmak yuruturken digeriyle
-		elif t.pressed:
+		elif t.pressed and _touch < 0:
 			_press(t.index, t.position)
 		elif not t.pressed and t.index == _touch:
 			_release()
@@ -254,16 +249,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _press(i: int, p: Vector2) -> void:
 	_touch = i
-	_down = p
-	_down_t = Time.get_ticks_msec()
-	_moved = false
 	_origin = p
 	_knob = p
 
 
 func _drag(p: Vector2) -> void:
 	_knob = p
-	_moved = _moved or p.distance_to(_down) > 28.0
 	var v := p - _origin
 	const R := 92.0
 	# Parmak halkanin disina cikinca halka parmagi izler, yon degistirmek kolay kalir.
@@ -275,15 +266,12 @@ func _drag(p: Vector2) -> void:
 
 
 func _release() -> void:
-	if not _moved and Time.get_ticks_msec() - _down_t < 450.0:
-		_draw.tap(_down)
 	_touch = -1
 	b.hero.move = Vector2.ZERO
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and b and _touch >= 0:
-		_moved = true
 		_release()
 
 
@@ -333,33 +321,65 @@ func _set_pause(on: bool) -> void:
 	_title(v, tr("PAUSED"))
 	var items := [
 		["RESUME", Color("4fae5a"), func() -> void: _set_pause(false)],
+		["SETTINGS", Color("4b86cf"), _settings],
 		["RESTART", Color("d98a3a"), _restart],
 		["HEROES", Color("8a5fd0"), _to_menu],
-		["LANGUAGE", Color("4b86cf"), func() -> void:
-			TranslationServer.set_locale("en" if TranslationServer.get_locale().begins_with("tr") else "tr")
-			SaveData.locale = TranslationServer.get_locale().left(2)
-			SaveData.store()
-			_reopen()],
-		["DETAIL_OFF" if SaveData.fast else "DETAIL_ON", Color("8a8f98"), func() -> void:
-			SaveData.fast = not SaveData.fast
-			SaveData.store()
-			Quality.reset()
-			_reopen()],
 	]
-	if not OS.has_feature("mobile"):
-		items.append(["FPS_ON" if GameData.show_fps else "FPS_OFF", Color("8a8f98"), func() -> void:
-			GameData.show_fps = not GameData.show_fps
-			_reopen()])
-	UiKit.sound_rows(v, b.song)
 	for it: Array in items:
 		var bt := button(tr(it[0]), it[1])
 		bt.pressed.connect(it[2], CONNECT_DEFERRED)
 		v.add_child(bt)
 
 
-func _reopen() -> void:
-	_set_pause(false)
-	_set_pause(true)
+func _settings() -> void:
+	_pause.queue_free()
+	var v := _panel()
+	_pause = v.get_meta("dim")
+	_title(v, tr("SETTINGS"))
+	UiKit.setting_rows(v, b.song)
+	var bt := button(tr("BACK"), UiKit.YELLOW)
+	bt.pressed.connect(func() -> void:
+		_set_pause(false)
+		_set_pause(true), CONNECT_DEFERRED)
+	v.add_child(bt)
+
+
+## Dusen esyanin tanitimi: resmi, adi, kademesi ve ne ise yaradigi.
+func loot_banner(key: String) -> void:
+	var col := Color(GameData.items["colors"][SaveData.rarity(key)])
+	var p := UiKit.card(UiKit.PAPER, 36, 9)
+	(p.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col.darkened(0.25)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_root.add_child(line)
+	line.add_child(p)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(row)
+	row.add_child(UiKit.item(key, 170, b.hero.id))
+	var tx := VBoxContainer.new()
+	tx.alignment = BoxContainer.ALIGNMENT_CENTER
+	tx.custom_minimum_size.x = 420
+	tx.add_theme_constant_override("separation", -4)
+	tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(tx)
+	tx.add_child(UiKit.text(tr("LOOT"), 34, Color("8a6a4f")))
+	tx.add_child(UiKit.text(UiKit.item_name(key, b.hero.id), 52))
+	tx.add_child(UiKit.text(UiKit.item_grade(key), 36, col.darkened(0.3)))
+	tx.add_child(UiKit.text(UiKit.describe(SaveData.item_cfg(key), SaveData.item_scale(key)), 34, Color("2f8a45")))
+	var y := _xp.position.y + 230
+	line.position.y = y - 60
+	line.modulate.a = 0.0
+	var tw := line.create_tween()
+	tw.tween_property(line, "modulate:a", 1.0, 0.15)
+	tw.parallel().tween_property(line, "position:y", y, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.4)
+	tw.tween_property(line, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(line.queue_free)
 
 
 func _to_menu() -> void:
@@ -399,7 +419,7 @@ func show_result(won: bool, stars: int, gain: Dictionary) -> void:
 		_reward(rw, UiKit.badge("tree", 96, UiKit.PURPLE), "+%d" % gain["points"], UiKit.PURPLE)
 	for k: String in gain["loot"]:
 		var col := Color(GameData.items["colors"][SaveData.rarity(k)])
-		_reward(rw, UiKit.badge(SaveData.item_cfg(k)["icon"], 96, col), tr("I_" + k.get_slice(":", 0)), col.darkened(0.3))
+		_reward(rw, UiKit.item(k, 150, b.hero.id), "%s\n%s" % [UiKit.item_name(k, b.hero.id), UiKit.item_grade(k)], col.darkened(0.3))
 	if int(gain["ember"]) > 0 and Shop.ads_left("double") > 0:
 		var db := button(tr("AD_DOUBLE") % int(gain["ember"]), UiKit.PURPLE)
 		db.pressed.connect(func() -> void:
@@ -454,7 +474,8 @@ func show_revive(done: Callable) -> void:
 
 func _reward(row: HBoxContainer, icon: Control, t: String, col: Color) -> void:
 	var c := VBoxContainer.new()
-	c.custom_minimum_size.x = 170
+	c.custom_minimum_size.x = 210
+	c.alignment = BoxContainer.ALIGNMENT_CENTER
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	c.add_child(icon)
 	c.add_child(UiKit.wrap(UiKit.text(t, 34, col), true))
@@ -476,7 +497,7 @@ func show_powers(list: Array[String]) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 28)
 	cc.add_child(v)
-	var t := UiKit.text(tr("LEVEL_UP"), 84, Color("ffd23e"), 22)
+	var t := UiKit.text("%s %d!" % [tr("LEVEL"), b.xp_level - b._pending_picks], 84, Color("ffd23e"), 22)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	var t2 := UiKit.text(tr("PICK"), 50, Color.WHITE, 14)
@@ -508,7 +529,9 @@ func show_powers(list: Array[String]) -> void:
 		tx.add_child(UiKit.text(tr("P_" + id), 54))
 		tx.add_child(UiKit.wrap(UiKit.text(tr("D_" + id), 38, Color("7a5f55"))))
 		if not p.has("wall_heal") and not p.has("extra"):
-			var pp := UiKit.Pips.new(int(p["max"]), have + 1, col)
+			# Dolu kutular eldeki seviye; yanip sonen kutu bu secimle gelecek.
+			var pp := UiKit.Pips.new(int(p["max"]), have, col)
+			pp.next = true
 			pp.custom_minimum_size = Vector2(46 * int(p["max"]), 20)
 			pp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -517,8 +540,7 @@ func show_powers(list: Array[String]) -> void:
 			pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tx.add_child(pr)
 			pr.add_child(pp)
-			if have + 1 == int(p["max"]):
-				pr.add_child(UiKit.text(tr("MAX"), 32, Color("e8573f")))
+			pr.add_child(UiKit.text(tr("NEW") if have == 0 else "%s %d > %d" % [tr("LEVEL"), have, have + 1], 32, Color("e8573f") if have == 0 else Color("2f8a45")))
 		bt.modulate.a = 0.0
 		var tw := bt.create_tween()
 		tw.tween_interval(0.08 * i)
@@ -643,14 +665,15 @@ class XpBar:
 			queue_redraw()
 
 	func _draw() -> void:
-		draw_style_box(Hud.box(UiKit.INK, 16), Rect2(20, 6, 360, 32))
+		draw_style_box(Hud.box(UiKit.INK, 20), Rect2(10, 2, 380, 46))
+		draw_style_box(Hud.box(Color("4b3a70"), 15), Rect2(16, 8, 368, 34))
 		if _k > 3:
-			draw_style_box(Hud.box(Color("8f6bff"), 11), Rect2(26, 12, 348.0 * _k / 100.0, 20))
-		HudDraw.disc(self, Vector2(20, 22), 33, UiKit.INK)
-		HudDraw.disc(self, Vector2(20, 22), 26, Color("8f6bff"))
+			draw_style_box(Hud.box(Color("8f6bff"), 15), Rect2(16, 8, 368.0 * _k / 100.0, 34))
 		var f := Hud.bold_font()
-		var t := str(_lv)
-		draw_string(f, Vector2(20 - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x / 2, 35), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color.WHITE)
+		var t := "%s %d" % [tr("LEVEL"), _lv]
+		var o := Vector2(200 - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x / 2, 37)
+		draw_string_outline(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, UiKit.INK)
+		draw_string(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
 
 
 ## Kor: alev bicimli kalici para simgesi.

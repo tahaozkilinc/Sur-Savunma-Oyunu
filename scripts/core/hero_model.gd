@@ -103,13 +103,16 @@ static func tier(level: int) -> int:
 
 ## Takili esyalari giydirir. eq: {"weapon": "emberblade:2", ...}
 ## Govde ve parcalar tek mesh'te birlesir: cizim sayisi artmaz.
-func dress(eq: Dictionary, level := 1) -> void:
+## up: yatirim yapilan ozellikler. Hasar silahi buyutup parlatir, hiz cizmeleri degistirir.
+func dress(eq: Dictionary, level := 1, up := {}) -> void:
+	var might := int(up.get("damage", 0))
+	var pace := grade(int(up.get("speed", 0)))
 	var t := tier(level)
 	var parts: Array[String] = []
 	for slot: String in GameData.items["slots"]:
 		if eq.has(slot):
 			parts.append(eq[slot])
-	var key := "%s%d %s" % [id, t, " ".join(parts)]
+	var key := "%s%d %d %d %s" % [id, t, might, pace, " ".join(parts)]
 	if key == _worn:
 		return
 	_worn = key
@@ -147,6 +150,7 @@ func dress(eq: Dictionary, level := 1) -> void:
 		for i in gi.size():
 			gi[i] += base
 		ix.append_array(gi)
+	_forge(vs, cs, u1, might, pace)
 	cs = GameData.soften(cs, SOFT)
 	if light:
 		ix = _simplify(vs, ix)
@@ -162,6 +166,36 @@ func dress(eq: Dictionary, level := 1) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 	_mi.mesh = mesh
 	_outfits[key] = mesh
+
+
+## Ozellik basamagi: 3, 6 ve 9. seviyede renk degisir.
+static func grade(n: int) -> int:
+	return clampi(n / 3, 0, 3)
+
+
+const EDGE := [Color.WHITE, Color("6fb7ff"), Color("ffc23a"), Color("ff7a30")]
+
+## Hasar arttikca silah buyur ve celigi parlar; hiz arttikca cizmeler renklenir.
+func _forge(vs: PackedVector3Array, cs: PackedColorArray, bone: PackedVector2Array, might: int, pace: int) -> void:
+	if might == 0 and pace == 0:
+		return
+	var prop := _bones.find(_skel.find_bone(PROP[id]))
+	var legs := [_bones.find(_skel.find_bone("legL")), _bones.find(_skel.find_bone("legR"))]
+	var grip := _binds[prop].affine_inverse().origin
+	var edge: Color = EDGE[grade(might)]
+	var shoe: Color = EDGE[pace]
+	for i in vs.size():
+		var on := int(bone[i].x + 0.5)
+		var c := cs[i]
+		if on == prop:
+			vs[i] = grip + (vs[i] - grip) * (1.0 + 0.03 * might)
+			if might >= 3:
+				var k := 0.85 if c.s < 0.4 and c.v > 0.2 else 0.3
+				var n := c.lerp(edge * (0.75 + 0.5 * c.v), k)
+				cs[i] = Color(n.r, n.g, n.b, c.a)
+		elif pace > 0 and on in legs and vs[i].y < 0.22:
+			var m := c.lerp(shoe * maxf(c.v, 0.5), 0.6)
+			cs[i] = Color(m.r, m.g, m.b, c.a)
 
 
 ## Sekli bozmadan ucgen sayisini azaltir.

@@ -100,3 +100,9 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
 		AudioServer.set_bus_mute(0, what == NOTIFICATION_APPLICATION_PAUSED)
+
+
+## Kisa telefon titresimi (ayarlardan kapatilabilir).
+func buzz(ms: int) -> void:
+	if SaveData.shake and SaveData.enabled:
+		Input.vibrate_handheld(ms)
