@@ -190,6 +190,45 @@ if ver:
 print("Bitti. Reddedilen alan sayisi: %d. Incelemeye gonderilmedi." % fails)
 
 
+# Yas siniri cevaplari oyunun gercek icerigine gore: surekli cizgi film tarzi savas ve kilic, yay, top var; gerisi yok.
+NONE = ["alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "medicalOrTreatmentInformation", "profanityOrCrudeHumor",
+        "sexualContentGraphicAndNudity", "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes",
+        "violenceRealisticProlongedGraphicOrSadistic", "violenceRealistic"]
+NO = ["advertising", "gambling", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance",
+      "unrestrictedWebAccess", "userGeneratedContent"]
+# Apple bunlari yeni ekledi; bicimi farkliysa digerlerini bozmasin diye tek tek yazilir.
+EXTRA = {"socialMedia": False, "socialMediaAgeRestricted": False, "sharedLocation": False, "datingAndRelationships": False}
+NOTE = ("Last Lantern is an offline, single-player tower defense game. No account, no sign-in, no network access, no ads and no in-app purchases. "
+        "How to play: drag anywhere on the screen to move the hero; the hero attacks automatically. Stand on a marked spot to spend gold on a tower. "
+        "The round button at the lower right fires the special move once it is charged by hitting enemies.")
+
+
+def hazirla():
+    if info:
+        d = get("appInfos/%s/ageRatingDeclaration" % info["id"])
+        now = d["attributes"]
+        want = dict({k: "NONE" for k in NONE}, **{k: False for k in NO})
+        want.update(violenceCartoonOrFantasy="FREQUENT_OR_INTENSE", gunsOrOtherWeapons="FREQUENT_OR_INTENSE")
+        send = lambda a: write("yas siniri: " + ", ".join(a), "PATCH", "ageRatingDeclarations/" + d["id"], {"data": {"type": "ageRatingDeclarations", "id": d["id"], "attributes": a}})
+        need = {k: v for k, v in want.items() if k in now and now[k] is None}
+        if need:
+            send(need)
+        for k, v in EXTRA.items():
+            if k in now and now[k] is None:
+                send({k: v})
+    if ver:
+        try:
+            have = get("appStoreVersions/%s/appStoreReviewDetail" % ver["id"])
+        except Refused:
+            have = None
+        if not have:
+            write("inceleme notu", "POST", "appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": {"notes": NOTE, "demoAccountRequired": False},
+                  "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver["id"]}}}}})
+
+
+hazirla()
+
+
 def durum():
     """Yayina hazirlik ozeti. Yalniz okur; kisisel bilgilerin degerini yazmaz, dolu mu bos mu der (kayitlar herkese acik)."""
     def look(what, path, show):
@@ -205,6 +244,7 @@ def durum():
     print("DURUM icerik haklari:", a.get("contentRightsDeclaration") or "BOS")
     if info:
         look("yas siniri", "appInfos/%s/ageRatingDeclaration" % info["id"], lambda d: json.dumps(d["attributes"]))
+        look("hesaplanan yas", "appInfos/%s" % info["id"], lambda d: json.dumps({k: v for k, v in d["attributes"].items() if "ge" in k and "ating" in k}))
         look("kategori alt 1", "appInfos/%s/primarySubcategoryOne" % info["id"], lambda d: d["id"])
     look("fiyat", "apps/%s/appPriceSchedule" % app["id"], lambda d: "var")
     look("fiyat satirlari", "appPriceSchedules/%s/manualPrices" % app["id"], lambda d: "%d satir" % len(d))
