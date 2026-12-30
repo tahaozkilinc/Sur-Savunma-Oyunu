@@ -188,3 +188,38 @@ if ver:
     else:
         print("Bu surum icin islenmis derleme henuz yok (%d tane bekliyor)." % len(builds))
 print("Bitti. Reddedilen alan sayisi: %d. Incelemeye gonderilmedi." % fails)
+
+
+def durum():
+    """Yayina hazirlik ozeti. Yalniz okur; kisisel bilgilerin degerini yazmaz, dolu mu bos mu der (kayitlar herkese acik)."""
+    def look(what, path, show):
+        try:
+            d = get(path)
+            print("DURUM %s: %s" % (what, show(d) if d else "YOK"))
+        except Refused as e:
+            print("DURUM %s: YOK ya da okunamadi (%s)" % (what, str(e)[:160]))
+        except Exception as e:
+            print("DURUM %s: okunamadi (%s)" % (what, type(e).__name__))
+    full = lambda a, keys: ", ".join("%s=%s" % (k, "dolu" if a.get(k) not in (None, "") else "BOS") for k in keys)
+    a = app["attributes"]
+    print("DURUM icerik haklari:", a.get("contentRightsDeclaration") or "BOS")
+    if info:
+        look("yas siniri", "appInfos/%s/ageRatingDeclaration" % info["id"], lambda d: json.dumps(d["attributes"]))
+        look("kategori alt 1", "appInfos/%s/primarySubcategoryOne" % info["id"], lambda d: d["id"])
+    look("fiyat", "apps/%s/appPriceSchedule" % app["id"], lambda d: "var")
+    look("fiyat satirlari", "appPriceSchedules/%s/manualPrices" % app["id"], lambda d: "%d satir" % len(d))
+    look("ulkeler", "apps/%s/appAvailabilityV2" % app["id"], lambda d: json.dumps(d["attributes"]))
+    if ver:
+        v = ver["attributes"]
+        print("DURUM surum: %s, telif=%s, yayin=%s" % (v["appStoreState"], "dolu" if v.get("copyright") else "BOS", v.get("releaseType")))
+        look("inceleme iletisimi", "appStoreVersions/%s/appStoreReviewDetail" % ver["id"], lambda d: full(d["attributes"], ["contactFirstName", "contactLastName", "contactPhone", "contactEmail"]) + ", giris gerekli=%s" % d["attributes"].get("demoAccountRequired"))
+        look("derleme", "appStoreVersions/%s/build" % ver["id"], lambda d: "%s sifreleme beyani=%s" % (d["attributes"]["version"], d["attributes"].get("usesNonExemptEncryption")))
+        for l in get("appStoreVersions/%s/appStoreVersionLocalizations" % ver["id"]):
+            x = l["attributes"]
+            print("DURUM metin %s: %s" % (x["locale"], full(x, ["description", "keywords", "supportUrl", "promotionalText"])))
+            for st in get("appStoreVersionLocalizations/%s/appScreenshotSets" % l["id"]):
+                sh = get("appScreenshotSets/%s/appScreenshots" % st["id"])
+                print("DURUM resim %s %s: %s" % (x["locale"], st["attributes"]["screenshotDisplayType"], ", ".join("%s %s" % (o["attributes"]["fileName"], (o["attributes"].get("assetDeliveryState") or {}).get("state")) for o in sh)))
+
+
+durum()
