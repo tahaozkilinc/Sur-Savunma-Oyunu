@@ -195,9 +195,7 @@ NONE = ["alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", 
         "sexualContentGraphicAndNudity", "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes",
         "violenceRealisticProlongedGraphicOrSadistic", "violenceRealistic"]
 NO = ["advertising", "gambling", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance",
-      "unrestrictedWebAccess", "userGeneratedContent"]
-# Apple bunlari yeni ekledi; bicimi farkliysa digerlerini bozmasin diye tek tek yazilir.
-EXTRA = {"socialMedia": False, "socialMediaAgeRestricted": False, "sharedLocation": False, "datingAndRelationships": False}
+      "unrestrictedWebAccess", "userGeneratedContent", "socialMedia", "socialMediaAgeRestricted", "sharedLocation", "datingAndRelationships"]
 NOTE = ("Last Lantern is an offline, single-player tower defense game. No account, no sign-in, no network access, no ads and no in-app purchases. "
         "How to play: drag anywhere on the screen to move the hero; the hero attacks automatically. Stand on a marked spot to spend gold on a tower. "
         "The round button at the lower right fires the special move once it is charged by hitting enemies.")
@@ -209,13 +207,11 @@ def hazirla():
         now = d["attributes"]
         want = dict({k: "NONE" for k in NONE}, **{k: False for k in NO})
         want.update(violenceCartoonOrFantasy="FREQUENT_OR_INTENSE", gunsOrOtherWeapons="FREQUENT_OR_INTENSE")
-        send = lambda a: write("yas siniri: " + ", ".join(a), "PATCH", "ageRatingDeclarations/" + d["id"], {"data": {"type": "ageRatingDeclarations", "id": d["id"], "attributes": a}})
-        need = {k: v for k, v in want.items() if k in now and now[k] is None}
-        if need:
-            send(need)
-        for k, v in EXTRA.items():
-            if k in now and now[k] is None:
-                send({k: v})
+        # Apple butun cevaplari tek istekte ister. Biri bile doluysa elle girilmistir, dokunulmaz.
+        if all(now.get(k) is None for k in want):
+            write("yas siniri", "PATCH", "ageRatingDeclarations/" + d["id"], {"data": {"type": "ageRatingDeclarations", "id": d["id"], "attributes": want}})
+        else:
+            print("Dolu, dokunulmadi: yas siniri")
     if ver:
         try:
             have = get("appStoreVersions/%s/appStoreReviewDetail" % ver["id"])
