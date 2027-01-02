@@ -247,12 +247,9 @@ if ver:
     ver["attributes"] = get("appStoreVersions/" + ver["id"])["attributes"]
 
 
-def tutar(row):
-    """Fiyat noktasinin kimligi base64 JSON'dur: s=uygulama, t=ulke, p=fiyat kademesi (10000 = ucretsiz)."""
-    import base64
-    i = row["relationships"]["appPricePoint"]["data"]["id"]
-    d = json.loads(base64.urlsafe_b64decode(i + "=" * (-len(i) % 4)))
-    return "%s kademe %s" % (d.get("t"), d.get("p"))
+def tutar():
+    inc = call("GET", "appPriceSchedules/%s/manualPrices?include=appPricePoint" % app["id"]).get("included", [])
+    return [x["attributes"]["customerPrice"] for x in inc if x["type"] == "appPricePoints"]
 
 
 def durum():
@@ -274,7 +271,7 @@ def durum():
         look("kategori alt 1", "appInfos/%s/primarySubcategoryOne" % info["id"], lambda d: d["id"])
     look("fiyat", "apps/%s/appPriceSchedule" % app["id"], lambda d: "var")
     look("fiyat satirlari", "appPriceSchedules/%s/manualPrices" % app["id"], lambda d: "%d satir" % len(d))
-    look("fiyat tutari", "appPriceSchedules/%s/manualPrices?include=appPricePoint" % app["id"], lambda d: ", ".join(tutar(x) for x in d))
+    print("DURUM fiyat tutari:", tutar())
     look("ulkeler", "apps/%s/appAvailabilityV2" % app["id"], lambda d: json.dumps(d["attributes"]))
     if ver:
         v = ver["attributes"]
@@ -298,6 +295,10 @@ def gonder():
         return
     if fails or not ver:
         print("::warning::Eksik var, incelemeye gonderilmedi.")
+        return
+    price = tutar()
+    if not price or any(float(x) for x in price):
+        print("::warning::Fiyat ucretsiz gorunmuyor, incelemeye gonderilmedi.")
         return
     urllib.request.urlopen(SITE, timeout=30).read()   # gizlilik sayfasi acilmiyorsa burada durur
     subs = get("reviewSubmissions", filter__app=app["id"], filter__platform="IOS", filter__state="READY_FOR_REVIEW")
