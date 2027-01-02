@@ -1,5 +1,5 @@
 name: Magaza
-# App Store sayfasini taslak olarak doldurur (ios/magaza.py). Incelemeye gondermez.
+# App Store sayfasini taslak olarak doldurur (ios/magaza.py). Incelemeye yalniz dosyada GONDER satiri varsa gonderir.
 # Elle ya da ios/MAGAZA.txt degisince calisir.
 on:
   workflow_dispatch:

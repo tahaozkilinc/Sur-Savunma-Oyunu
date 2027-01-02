@@ -1,19 +1,21 @@
 """App Store sayfasini TASLAK olarak doldurur: metinler, kategori, ekran goruntuleri, derleme.
 Bos alanlari yazar. Dolu alanlardan yalnizca bizim eski metnimiz (OLD) ve bizim yukledigimiz N.png
-resimleri yenilenir; elle girilmis bir seye dokunmaz. Incelemeye GONDERMEZ.
+resimleri yenilenir; elle girilmis bir seye dokunmaz.
+Incelemeye yalniz ios/MAGAZA.txt icinde GONDER satiri varsa ve eksik yoksa gonderir.
 Kullanim: python ios/magaza.py [--deneme]   (--deneme: hicbir sey yazmadan ne yapacagini soyler)"""
 import glob, hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import jwt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUNDLE = "com.tahaozkilinc.sonfener"
-SITE = "https://tahaozkilinc.github.io/Sur-Savunma-Oyunu/"
+SITE = "https://github.com/tahaozkilinc/Sur-Savunma-Oyunu/blob/claude/bold-sagan-0kwsfz/docs/gizlilik.md"
+OLD_SITE = "https://tahaozkilinc.github.io/Sur-Savunma-Oyunu/"   # GitHub Pages hic acilmadi
 DRY = "--deneme" in sys.argv
 OPEN = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
 key = open(os.environ["KEY_PATH"]).read()
 fails = 0
 # Daha once bu betikle yazilan metinler: birebir ayniysa yenisiyle degisir.
-OLD = {"name": ["Son Fener: Kale Savunması", "Last Lantern: Castle Defense", "Son Fener", "Kale Savunması", "KaleSavunması", "Kale Savunmasi"],
+OLD = {"privacyPolicyUrl": [OLD_SITE], "supportUrl": [OLD_SITE], "name": ["Son Fener: Kale Savunması", "Last Lantern: Castle Defense", "Son Fener", "Kale Savunması", "KaleSavunması", "Kale Savunmasi"],
        "keywords": ["kule,savunma,strateji,sur,savaş,patron,okçu,büyücü,savaşçı,çevrimdışı,internetsiz,tek el,ordu",
                     "tower,strategy,wall,hero,boss,archer,mage,warrior,offline,no wifi,one hand,army,wave,survival"]}
 SWAP = [("Son Fener, tek parmak", "Last Lantern, tek parmak"), ("Last Lantern is a castle defense game", "Last Lantern is a tower defense game")]
@@ -34,7 +36,11 @@ def call(method, path, body=None):
         return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
         try:
-            why = "; ".join("%s: %s" % (x.get("code"), x.get("detail")) for x in json.load(e)["errors"])
+            errs = json.load(e)["errors"]
+            for x in list(errs):   # gonderimde eksikler burada tek tek yazar
+                for more in ((x.get("meta") or {}).get("associatedErrors") or {}).values():
+                    errs += more
+            why = "; ".join("%s: %s" % (x.get("code"), x.get("detail")) for x in errs)
         except Exception:
             why = ""
         raise Refused("Apple yaniti %d. %s" % (e.code, why))
@@ -146,7 +152,12 @@ if info:
 else:
     print("Duzenlenebilir uygulama bilgisi yok.")
 
-ver = next((v for v in get("apps/%s/appStoreVersions" % app["id"], filter__platform="IOS") if v["attributes"]["appStoreState"] in OPEN), None)
+vers = get("apps/%s/appStoreVersions" % app["id"], filter__platform="IOS")
+waiting = [v["attributes"]["appStoreState"] for v in vers if v["attributes"]["appStoreState"] in ("WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE", "PROCESSING_FOR_APP_STORE")]
+if waiting:
+    print("Surum zaten gonderilmis, hicbir seye dokunulmadi:", waiting)
+    sys.exit()
+ver = next((v for v in vers if v["attributes"]["appStoreState"] in OPEN), None)
 if ver is None:
     ver = write("surum " + short, "POST", "appStoreVersions", {"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": short},
                 "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}}})
@@ -187,7 +198,7 @@ if ver:
         write("derleme %s surume baglandi" % ready["attributes"]["version"], "PATCH", "appStoreVersions/%s/relationships/build" % ver["id"], {"data": {"type": "builds", "id": ready["id"]}})
     else:
         print("Bu surum icin islenmis derleme henuz yok (%d tane bekliyor)." % len(builds))
-print("Bitti. Reddedilen alan sayisi: %d. Incelemeye gonderilmedi." % fails)
+print("Bitti. Reddedilen alan sayisi: %d." % fails)
 
 
 # Yas siniri cevaplari oyunun gercek icerigine gore: surekli cizgi film tarzi savas ve kilic, yay, top var; gerisi yok.
@@ -220,9 +231,28 @@ def hazirla():
         if not have:
             write("inceleme notu", "POST", "appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": {"notes": NOTE, "demoAccountRequired": False},
                   "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver["id"]}}}}})
+        # Telif satiri: App Review Information'a elle yazilan ad. Deger kayda yazilmaz.
+        who = (have or {}).get("attributes", {})
+        who = " ".join(x.strip() for x in (who.get("contactFirstName"), who.get("contactLastName")) if x)
+        if not ver["attributes"].get("copyright") and who:
+            write("telif", "PATCH", "appStoreVersions/" + ver["id"], {"data": {"type": "appStoreVersions", "id": ver["id"], "attributes": {"copyright": "%d %s" % (time.gmtime().tm_year, who)}}})
+    # Calgi kayitlari (VCSL, CC0) ucuncu taraf icerigidir; kullanma hakki var.
+    if not app["attributes"].get("contentRightsDeclaration"):
+        write("icerik haklari", "PATCH", "apps/" + app["id"], {"data": {"type": "apps", "id": app["id"], "attributes": {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"}}})
 
 
 hazirla()
+app["attributes"] = get("apps/" + app["id"])["attributes"]
+if ver:
+    ver["attributes"] = get("appStoreVersions/" + ver["id"])["attributes"]
+
+
+def tutar(row):
+    """Fiyat noktasinin kimligi base64 JSON'dur: s=uygulama, t=ulke, p=fiyat kademesi (10000 = ucretsiz)."""
+    import base64
+    i = row["relationships"]["appPricePoint"]["data"]["id"]
+    d = json.loads(base64.urlsafe_b64decode(i + "=" * (-len(i) % 4)))
+    return "%s kademe %s" % (d.get("t"), d.get("p"))
 
 
 def durum():
@@ -244,6 +274,7 @@ def durum():
         look("kategori alt 1", "appInfos/%s/primarySubcategoryOne" % info["id"], lambda d: d["id"])
     look("fiyat", "apps/%s/appPriceSchedule" % app["id"], lambda d: "var")
     look("fiyat satirlari", "appPriceSchedules/%s/manualPrices" % app["id"], lambda d: "%d satir" % len(d))
+    look("fiyat tutari", "appPriceSchedules/%s/manualPrices?include=appPricePoint" % app["id"], lambda d: ", ".join(tutar(x) for x in d))
     look("ulkeler", "apps/%s/appAvailabilityV2" % app["id"], lambda d: json.dumps(d["attributes"]))
     if ver:
         v = ver["attributes"]
@@ -259,3 +290,27 @@ def durum():
 
 
 durum()
+
+
+def gonder():
+    if "GONDER" not in open(os.path.join(HERE, "MAGAZA.txt")).read().split():
+        print("Incelemeye gonderilmedi (MAGAZA.txt icinde GONDER yok).")
+        return
+    if fails or not ver:
+        print("::warning::Eksik var, incelemeye gonderilmedi.")
+        return
+    urllib.request.urlopen(SITE, timeout=30).read()   # gizlilik sayfasi acilmiyorsa burada durur
+    subs = get("reviewSubmissions", filter__app=app["id"], filter__platform="IOS", filter__state="READY_FOR_REVIEW")
+    sub = subs[0] if subs else write("inceleme kaydi", "POST", "reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                                     "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}}})
+    if not sub:
+        return
+    if not get("reviewSubmissions/%s/items" % sub["id"]):
+        if not write("surum inceleme kaydina eklendi", "POST", "reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
+                "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}}, "appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver["id"]}}}}}):
+            return
+    if write("INCELEMEYE GONDERILDI", "PATCH", "reviewSubmissions/" + sub["id"], {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}}):
+        print("DURUM inceleme:", get("reviewSubmissions/" + sub["id"])["attributes"]["state"], get("appStoreVersions/" + ver["id"])["attributes"]["appStoreState"])
+
+
+gonder()
