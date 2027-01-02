@@ -14,7 +14,7 @@ var used := false
 
 
 func tick(h: Hero, dt: float) -> void:
-	_icon = {"warrior": "sword", "mage": "star", "ranger": "bow"}[h.id]
+	_icon = UiKit.HERO_ICON[h.id]
 	_col = h.color
 	var k := int(h.charge_ratio() * 36.0)
 	if k != _k:

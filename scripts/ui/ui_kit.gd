@@ -216,6 +216,24 @@ static func sound_rows(v: BoxContainer, song: Callable) -> void:
 		v.add_child(s)
 
 
+const HERO_ICON := {"warrior": "sword", "mage": "star", "ranger": "bow"}
+
+
+## "Nasil oynanir": bes simgeli satir. Ilk savasta ve ayarlarda gosterilir.
+static func how_rows(v: BoxContainer, hero: String) -> void:
+	var rows := [["wall", "4b86cf"], ["boot", "3aa66a"], ["tower", "d98a3a"], [HERO_ICON[hero], "8a5fd0"], ["bolt", "e8573f"]]
+	for i in rows.size():
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 28)
+		r.add_child(badge(rows[i][0], 124, Color(rows[i][1])))
+		var l := UiKit.wrap(UiKit.text(TranslationServer.translate("HOW_%d" % (i + 1)), 42))
+		l.custom_minimum_size.x = 620
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(l)
+		v.add_child(r)
+
+
 ## Savasta ve ana menude ayni ayarlar: muzik, efekt, titresim, hasar sayilari.
 static func setting_rows(v: BoxContainer, song: Callable) -> void:
 	sound_rows(v, song)

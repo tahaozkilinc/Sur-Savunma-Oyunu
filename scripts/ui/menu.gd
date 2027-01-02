@@ -757,6 +757,14 @@ func _close_popup() -> void:
 func _settings() -> void:
 	var v := _open_popup(tr("SETTINGS"))
 	UiKit.setting_rows(v, func() -> String: return "menu")
+	var hw := UiKit.button(tr("HOW"), Color("4b86cf"), 48, Vector2(0, 124))
+	hw.pressed.connect(func() -> void:
+		var h := _open_popup(tr("HOW"))
+		UiKit.how_rows(h, SaveData.hero)
+		var ok := UiKit.button(tr("BACK"), UiKit.YELLOW, 52, Vector2(0, 130))
+		ok.pressed.connect(_settings, CONNECT_DEFERRED)
+		h.add_child(ok), CONNECT_DEFERRED)
+	v.add_child(hw)
 	var pb := UiKit.button(tr("PRIVACY"), Color("35507d"), 48, Vector2(0, 124))
 	pb.pressed.connect(_privacy, CONNECT_DEFERRED)
 	v.add_child(pb)

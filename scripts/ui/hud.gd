@@ -27,6 +27,8 @@ var _count: Label          # kirilan asker sayaci
 var _count_bump := 0.0
 var _streak: Label         # "50 KIRILDI!"
 var _streak_t := 9.0
+var _tip: Tip
+static var _told := false  # "Nasil oynanir" karti bu acilista gosterildi mi
 var _run := 0              # ara vermeden kirilan asker
 var _run_gap := 0.0
 
@@ -96,6 +98,10 @@ func _ready() -> void:
 	_streak.modulate.a = 0.0
 	_streak.visible = false
 	_root.add_child(_streak)
+	_tip = Tip.new()
+	_tip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_tip.position = Vector2(-470, top + 262)
+	_root.add_child(_tip)
 	special = SpecialButton.new()
 	_root.add_child(special)
 	_fps = label("", 34)
@@ -206,6 +212,8 @@ func tick(dt: float) -> void:
 	special.tick(b.hero, dt)
 	_xp.tick(b)
 	_boss.tick(b.enemies.boss)
+	_tip.show_tip(b.guide.tip if b.guide else "", b.hero.id, dt)
+	_streak.position.y = _tip.position.y + (190.0 if _tip.visible else -52.0)
 	_hurt = maxf(_hurt - dt * 2.5, 0.0)
 	if b.wave != _wave_shown:
 		_wave_shown = b.wave
@@ -337,6 +345,9 @@ func _settings() -> void:
 	_pause = v.get_meta("dim")
 	_title(v, tr("SETTINGS"))
 	UiKit.setting_rows(v, b.song)
+	var how := button(tr("HOW"), Color("4b86cf"))
+	how.pressed.connect(_how, CONNECT_DEFERRED)
+	v.add_child(how)
 	var bt := button(tr("BACK"), UiKit.YELLOW)
 	bt.pressed.connect(func() -> void:
 		_set_pause(false)
@@ -556,9 +567,43 @@ func show_powers(list: Array[String]) -> void:
 			b.take_power(id))
 
 
+## Duraklatmadan acilan "Nasil oynanir" sayfasi.
+func _how() -> void:
+	_pause.queue_free()
+	var v := _panel()
+	_pause = v.get_meta("dim")
+	_title(v, tr("HOW"))
+	UiKit.how_rows(v, b.hero.id)
+	var bt := button(tr("BACK"), UiKit.YELLOW)
+	bt.pressed.connect(_settings, CONNECT_DEFERRED)
+	v.add_child(bt)
+
+
+## Ilk savas: once kisa anlatim karti, sonra adim adim ipuclari.
+func _teach() -> void:
+	b.guide.coach = true
+	if _told:
+		return
+	_told = true
+	_picking = true
+	get_tree().paused = true
+	var v := _panel()
+	_title(v, tr("HOW"))
+	UiKit.how_rows(v, b.hero.id)
+	var go := button(tr("BATTLE"), UiKit.YELLOW)
+	go.pressed.connect(func() -> void:
+		_picking = false
+		get_tree().paused = false
+		(v.get_meta("dim") as Node).queue_free())
+	v.add_child(go)
+
+
 ## Bolum basi: adi, varsa hikaye ve yeni gelen dusman ya da kule.
 func intro() -> void:
 	var lv := b.level
+	if lv.has("tutorial") and not SaveData.beaten(1) and not "--bot" in " ".join(OS.get_cmdline_user_args()):
+		_teach()
+		return
 	if lv.has("tutorial") or b.bot or "--bot" in " ".join(OS.get_cmdline_user_args()):
 		return
 	var n := int(lv["n"])
@@ -623,6 +668,51 @@ func intro() -> void:
 		get_tree().paused = false
 		(v.get_meta("dim") as Node).queue_free())
 	v.add_child(go)
+
+
+## Ogreticinin tek cumlelik ipucu: simge ve yazi.
+class Tip:
+	extends PanelContainer
+	const LOOK := {"move": ["boot", "4b86cf"], "fight": ["sword", "e8573f"], "coin": ["coin", "d98a3a"], "build": ["tower", "3aa66a"],
+		"special": ["star", "8a5fd0"], "grow": ["tower", "3aa66a"], "repair": ["hammer", "e8573f"], "goal": ["wall", "4b86cf"]}
+	var _id := ""
+	var _row: HBoxContainer
+
+	func _ready() -> void:
+		add_theme_stylebox_override("panel", UiKit.style(UiKit.PAPER, 40, 10))
+		custom_minimum_size = Vector2(940, 0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+		_row = HBoxContainer.new()
+		_row.add_theme_constant_override("separation", 26)
+		_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_row)
+
+	func show_tip(id: String, hero: String, dt: float) -> void:
+		scale = scale.lerp(Vector2.ONE, 1.0 - exp(-14.0 * dt))
+		if id == _id:
+			return
+		_id = id
+		visible = id != ""
+		if id == "":
+			return
+		for c in _row.get_children():
+			_row.remove_child(c)
+			c.queue_free()
+		var icon: String = UiKit.HERO_ICON[hero] if id in ["special", "fight"] else LOOK[id][0]
+		_row.add_child(UiKit.badge(icon, 112, Color(LOOK[id][1])))
+		var l := UiKit.wrap(UiKit.text(tr("TIP_" + id), 44))
+		l.custom_minimum_size.x = 740   # genislik belli olmazsa satir sayisi, kutu boyu yanlis cikar
+		l.size = Vector2(740, 0)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_row.add_child(l)
+		_fit.call_deferred()
+		pivot_offset = Vector2(470, 70)
+		scale = Vector2.ONE * 0.8
+		Sfx.play("open", -8.0)
+
+	func _fit() -> void:
+		reset_size()
 
 
 ## Patronun ekranin ustundeki can cubugu.
