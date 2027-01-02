@@ -1,9 +1,11 @@
 extends Node
 ## Ses ve muzik. Her yerden Sfx.play("coin") ile calinir.
 ## Ses seviyesi, perde oynamasi ve siklik siniri data/sounds.json icindedir.
+## Sesler art/sounds.py ile gercek kayitlardan kurulur; "n" bir sesin kac benzeri oldugudur.
 
 var _list: Dictionary
-var _streams := {}
+var _streams := {}                       # ses -> benzerleri
+var _used := {}                          # ses -> en son calinan benzer
 var _last := {}                          # ses -> son calinma (ms)
 var _voices: Array[AudioStreamPlayer] = []
 var _kept := {}                          # kesilmemesi gereken calarlar
@@ -23,7 +25,14 @@ func _ready() -> void:
 	if _mute:
 		return
 	for id: String in _list:
-		_streams[id] = load("res://assets/audio/%s.wav" % id)
+		_streams[id] = []
+		for i in int(_list[id].get("n", 1)):
+			_streams[id].append(load("res://assets/audio/%s_%d.wav" % [id, i + 1]))
+	if not OS.has_feature("web"):
+		# Cok ses ust uste binince catirdamasin.
+		var cap := AudioEffectHardLimiter.new()
+		cap.ceiling_db = -0.8
+		AudioServer.add_bus_effect(0, cap)
 	for i in int(cfg["voices"]):
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -52,7 +61,12 @@ func play(id: String, db := 0.0, pitch := 1.0) -> void:
 	_last[id] = now
 	_kept[free] = keep
 	var v := float(c.get("vary", 0.0))
-	free.stream = _streams[id]
+	var all: Array = _streams[id]
+	var pick := randi() % all.size()
+	if all.size() > 1 and pick == int(_used.get(id, -1)):
+		pick = (pick + 1) % all.size()   # ayni kayit art arda calinmasin
+	_used[id] = pick
+	free.stream = all[pick]
 	free.volume_db = float(c["db"]) + db + gain(SaveData.sound)
 	free.pitch_scale = pitch * randf_range(1.0 - v, 1.0 + v)
 	free.play()

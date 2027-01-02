@@ -1,4 +1,5 @@
 Muzikler oyuna ozel bestelenmistir (art/music.py).
 Calgi sesleri: Versilian Community Sample Library (VCSL), CC0 1.0 (kamu mali).
 https://github.com/sgossner/VCSL
-Ses efektleri art/sounds.py ile uretilmistir.
+Ses efektleri CC0 1.0 kayitlardan kurulmustur (art/sounds.py):
+Kenney (kenney.nl), OpenGameArt ve Freesound (FSD50K) kayitlari, VCSL, FastMotion SFX.
