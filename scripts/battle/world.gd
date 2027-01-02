@@ -12,7 +12,7 @@ const GX := -38.0
 const GZ := -30.0
 const SOLID := {"lantern_tower": 2.0, "cottage_1": 1.7, "cottage_2": 1.7, "well": 0.9, "hay": 0.7, "barrel": 0.55, "lamp_post": 0.15,
 	"column": 0.6, "column_low": 0.6, "arch": 1.9, "tent": 1.3, "grave": 0.4, "dead_tree": 0.35, "crystal": 0.6, "windmill": 1.7, "log": 0.8, "stump": 0.5,
-	"cactus": 0.4, "mushroom": 0.5, "monolith": 0.6, "campfire": 0.6, "statue": 0.9, "rock": 0.8, "crops": 1.3}
+	"cactus": 0.4, "mushroom": 0.5, "monolith": 0.6, "campfire": 0.6, "statue": 0.9, "rock": 0.8, "crops": 1.3, "flag": 0.15, "boat": 1.0}
 const CENTER := Vector2(0, 8)
 
 var b: Battle
@@ -29,6 +29,7 @@ var _lamps: Array[Vector4] = []
 var _blob_basis := Basis(Vector3.UP, 0.313)
 var _tufts: Array[MeshInstance3D] = []
 var curves := {}
+var lanes: Array = []                # koy ici yollar: [egri, yari genislik]; ustlerine bir sey konmaz
 var solids: Array[Vector3] = []   # x, z, yaricap: kahraman iclerine giremez
 var look: Dictionary
 var scene: Dictionary              # su, tema, koy yerlesimi (data/levels.json "scenes")
@@ -72,14 +73,35 @@ func setup(battle: Battle) -> void:
 	for k in 3:
 		rm.set_shader_parameter("c%d" % k, _v3(look["road"][k]))
 	rm.set_shader_parameter("lip", _v3(look["grass"][3]) * 0.68)
+	var core := rm.duplicate() as ShaderMaterial
+	core.set_shader_parameter("core", 1.0)
 	_water()
+	var town: Dictionary = VILLAGES[int(scene["village"])]
 	var i := 0
 	for id: String in b.level["paths"]:
-		var pts: Array = b.level["paths"][id]
-		_ribbon(_curve(pts + [[0, 0.0], [-0.3, -5], [-2.5, -9.5], [-3.4, -14.8]]), 3.8, 0.1 + i * 0.05, rm)
+		_ribbon(_curve((b.level["paths"][id] as Array) + town["main"]), 3.8, 0.1 + i * 0.05, rm, core)
 		i += 1
-	# Koy meydani ve evlere giden patika.
-	_ribbon(_curve(VILLAGES[int(scene["village"])]["street"]), 2.6, 0.3, rm)
+	# Ana yol kulenin kapisina varir, sokak ondan ayrilir, her ev kapisindan bir patika cikar.
+	lanes = [[_curve([[0, 4.2]] + town["main"]), 1.9], [_curve(town["street"]), 1.3]]
+	_ribbon(lanes[1][0], 2.6, 0.3, rm, core)
+	for q: Array in (town["put"] as Array).duplicate():
+		if not q[0] in ["cottage_1", "cottage_2", "windmill"]:
+			continue
+		var door := Vector3(q[1], 0, q[2]) + Vector3(0.0 if q[0] == "windmill" else -0.5, 0, 1.5).rotated(Vector3.UP, deg_to_rad(q[3]))
+		var to := door
+		var best := INF
+		for l: Array in lanes:
+			var lc := l[0] as Curve3D   # yolun ucuna degil, icine baglansin
+			var c := lc.sample_baked(clampf(lc.get_closest_offset(door), 0.0, lc.get_baked_length() - 1.3))
+			if lc == lanes[1][0]:
+				c = lc.sample_baked(clampf(lc.get_closest_offset(door), 1.3, lc.get_baked_length() - 1.3))
+			if c.distance_to(door) < best:
+				best = c.distance_to(door)
+				to = c
+		var step := door + Vector3(0, 0, 0.9).rotated(Vector3.UP, deg_to_rad(q[3]))
+		var path := _curve([[door.x, door.z], [step.x, step.z], [to.x, to.z]])
+		lanes.append([path, 0.7])
+		_ribbon(path, 1.5, 0.35, rm, core)
 	_scenery()
 	var plane := MeshInstance3D.new()
 	plane.mesh = _ground_mesh()
@@ -438,7 +460,10 @@ func _curve(pts: Array) -> Curve3D:
 	return c
 
 
-func _ribbon(c: Curve3D, width: float, y: float, m: Material) -> void:
+func _ribbon(c: Curve3D, width: float, y: float, m: Material, core: Material = null) -> void:
+	if core:
+		_ribbon(c, width, 0.3 + y * 0.5, core)
+		y *= 0.5
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var l := c.get_baked_length()
@@ -520,12 +545,17 @@ func _commit_chunks() -> void:
 	ao.end()
 
 
-## Koyun dort yerlesimi: [model, x, z, yon, golge]. Meydan ve kule alanlari hepsinde bos kalir.
+## Koyun dort yerlesimi. main: kapidan kulenin kapisina yol; put: [model, x, z, yon]; lamps: [x, z, yon].
+## Yerler yollara ve birbirine degmez (tools/check_place.gd denetler).
 const VILLAGES := [
-	{"tower": Vector2(-3.5, -15.5), "street": [[-8.5, -11.6], [-3, -11.8], [3.6, -10.4], [5.4, -12.2]], "put": [["cottage_1", -9.5, -9.0, 35], ["cottage_2", 5.5, -12.5, -25], ["cottage_1", 2.4, -19.5, -8], ["cottage_2", -11.5, -17.0, 60], ["well", 2.6, -11.6, 20], ["crops", 10.2, -8.6, -12], ["hay", 8.6, -5.6, 30], ["hay", -9.4, -5.2, 10], ["barrel", -6.6, -7.2, 20], ["barrel", 7.9, -9.8, 120]]},
-	{"tower": Vector2(7.0, -14.0), "street": [[-7, -9.6], [-2, -11], [3, -12.5], [6.5, -11.4]], "put": [["cottage_2", -7.6, -11.5, 40], ["cottage_1", 0.6, -15.5, 5], ["cottage_1", 11.8, -7.6, -60], ["cottage_2", -13.5, -8.0, 70], ["windmill", -8.2, -18.0, 25], ["crops", -13.0, -13.4, 8], ["hay", -10.0, -6.0, 40], ["log", 8.4, -8.0, 30], ["well", 4.2, -9.0, 0], ["barrel", -4.6, -9.0, 0]]},
-	{"tower": Vector2(0.5, -17.5), "street": [[-9, -13], [-4, -11.2], [4, -11.2], [9, -13]], "put": [["cottage_1", -7.8, -10.2, 50], ["cottage_1", 8.6, -9.8, -50], ["cottage_2", -8.6, -16.8, 30], ["cottage_2", 9.4, -16.6, -30], ["statue", 0.4, -11.6, 0], ["tent", -13.0, -6.0, 70], ["tent", 13.2, -5.6, -70], ["log", 5.0, -8.0, 80], ["barrel", -4.8, -7.8, 10], ["hay", 11.4, -12.6, 10]]},
-	{"tower": Vector2(-8.5, -12.5), "street": [[-7, -9.4], [-1, -10.4], [5, -9.6], [10, -11]], "put": [["cottage_2", 1.6, -14.0, 0], ["cottage_1", 7.6, -13.0, -20], ["cottage_1", 12.8, -9.6, -55], ["cottage_2", -3.4, -18.6, 12], ["crops", 7.8, -7.4, 4], ["crops", 12.6, -5.2, 4], ["hay", 4.4, -7.6, 0], ["well", -4.6, -9.0, 0], ["barrel", -11.6, -6.6, 0], ["log", -12.6, -8.6, 60]]},
+	{"tower": Vector2(-3.5, -15.5), "main": [[0, 0.0], [-0.3, -5], [-2.2, -9.5], [-3.4, -13.4]], "street": [[-6.6, -10.6], [-2.4, -11.0], [2.8, -10.2]], "lamps": [[1.6, -7.6, -60], [-4.9, -7.0, 90]],
+		"put": [["cottage_1", 2.4, -19.5, -8], ["cottage_1", -9.5, -9.0, 35], ["cottage_2", 5.5, -12.5, -25], ["cottage_2", -11.5, -17.0, 60], ["well", 3.2, -15.6, 20], ["crops", 10.2, -8.6, -12], ["hay", 8.6, -5.6, 30], ["hay", -9.4, -5.2, 10], ["barrel", -12.2, -10.6, 20], ["barrel", 8.1, -11.6, 120]]},
+	{"tower": Vector2(7.0, -14.0), "main": [[0, 0.0], [-0.3, -5], [1.6, -9], [6.6, -11.9]], "street": [[-5.6, -9.8], [-2, -10.2], [1.8, -9.3]], "lamps": [[3.6, -5.8, -60], [-4.6, -7.0, 90]],
+		"put": [["windmill", -5.0, -18.4, 20], ["cottage_2", -8.8, -12.4, 40], ["cottage_1", 0.6, -15.5, 5], ["cottage_1", 11.8, -7.6, -60], ["cottage_2", -13.5, -8.0, 70], ["crops", -13.0, -13.4, 8], ["hay", -10.0, -5.4, 40], ["log", 12.6, -11.4, 30], ["well", 4.8, -7.4, 0], ["barrel", -2.4, -14.0, 0]]},
+	{"tower": Vector2(0.5, -17.5), "main": [[0, 0.0], [-0.3, -5], [-1.2, -10], [0.4, -15.4]], "street": [[-6.0, -12.6], [-1, -11.2], [6.0, -12.2]], "lamps": [[2.0, -8.2, -60], [-4.6, -7.0, 90]],
+		"put": [["cottage_1", -8.2, -9.8, 50], ["cottage_1", 8.8, -9.6, -50], ["cottage_2", -8.6, -16.8, 30], ["cottage_2", 9.4, -16.6, -30], ["statue", 3.8, -14.8, 0], ["tent", -13.0, -6.0, 70], ["tent", 13.2, -5.6, -70], ["log", 4.6, -7.2, 80], ["barrel", -10.8, -11.6, 10], ["hay", 11.8, -12.8, 10]]},
+	{"tower": Vector2(-8.5, -12.5), "main": [[0, 0.0], [-0.3, -5], [-2.8, -9], [-8.1, -10.4]], "street": [[-2.8, -9.2], [1, -10.8], [6.2, -10.4]], "lamps": [[1.6, -7.6, -60], [-5.2, -6.4, 90]],
+		"put": [["cottage_2", -3.4, -18.6, 12], ["cottage_2", 1.6, -14.4, 0], ["cottage_1", 7.6, -13.4, -20], ["cottage_1", 12.8, -9.6, -55], ["crops", 7.8, -7.0, 4], ["crops", 12.6, -5.2, 4], ["hay", 4.4, -7.4, 0], ["well", -5.7, -14.2, 0], ["barrel", -11.6, -6.6, 0], ["log", -13.0, -9.6, 60]]},
 ]
 
 ## Harita temalari: yol boyunca bos yerlere serpilen yapilar [model, adet, kume].
@@ -551,13 +581,15 @@ func _scenery() -> void:
 	_place("lantern_tower", tw.x, tw.y, 0, 1.0, 3.2)
 	for q: Array in town["put"]:
 		_place(q[0], q[1], q[2], q[3], 1.0, float(SOLID.get(q[0], 0.7)) * 1.5)
-	_place("lamp_post", 1.4, -8.2, -60, 1.0, 0.5)
-	_place("lamp_post", -4.6, -7.0, 90, 1.0, 0.5)
-	_place("flag", -1.9, -7.9, 0, 1.0, 0.4)
+	_place("flag", -3.6, -5.2, 0, 1.0, 0.4)
 	_place("flag", 12.6, -1.8, 0, 1.15, 0.4)
 	_place("flag", -12.6, -1.8, 0, 1.15, 0.4)
 	# Isikli noktalar: x, y, z, yaricap.
-	_lamps = [Vector4(tw.x, 5.4, tw.y, 3.4), Vector4(-1.75, 2.6, 0, 1.0), Vector4(1.75, 2.6, 0, 1.0), Vector4(1.05, 1.2, -8.0, 0.9), Vector4(-4.2, 1.2, -7.0, 0.9)]
+	_lamps = [Vector4(tw.x, 5.4, tw.y, 3.4), Vector4(-1.75, 2.6, 0, 1.0), Vector4(1.75, 2.6, 0, 1.0)]
+	for q: Array in town["lamps"]:
+		_place("lamp_post", q[0], q[1], q[2], 1.0, 0.5)
+		var arm := Vector3(0, 0, 0.4).rotated(Vector3.UP, deg_to_rad(q[2]))
+		_lamps.append(Vector4(q[0] + arm.x, 1.2, q[1] + arm.z, 0.9))
 	_theme()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed
@@ -582,7 +614,7 @@ func _scenery() -> void:
 				continue
 			if water_dist(p) < (1.4 if big else 0.4) or not _free(p, 1.6 if big else 0.6):
 				continue
-			if absf(p.z) < 1.4 or _road_dist(p) < (3.6 if big else 2.3):
+			if absf(p.z) < (2.6 if big else 1.4) or _road_dist(p) < (3.6 if big else 2.3) or _lane_gap(p) < (1.7 if big else 0.7):
 				continue
 			if not big and p.z < -1 and p.z > -7 and absf(p.x) < 8.5:
 				continue
@@ -627,11 +659,17 @@ func _theme() -> void:
 						continue
 				elif wet < r + 0.6 or _road_dist(q) < r + 2.6:
 					continue
-				if id in ["windmill", "cottage_1", "cottage_2", "arch", "tent"] and (minf(_road_dist(q + Vector3(0, 0, -4)), _road_dist(q + Vector3(0, 0, -8))) < 4.5 or q.z > 34.0):
-					continue   # yuksek yapi arkasindaki yolu kapatmasin
+				if id in ["windmill", "cottage_1", "cottage_2", "arch", "tent"] and (minf(_road_dist(q + Vector3(0, 0, -4)), _road_dist(q + Vector3(0, 0, -8))) < 4.5 or q.z > 34.0 or q.z < 11.0):
+					continue   # yuksek yapi arkasindaki yolu ve suru kapatmasin
+				if not id in ["reed", "boat", "rock"] and _slope(q, r) > 0.45 + r * 0.2:
+					continue   # yamacta yarisi gomulu, yarisi havada durmasin
 				if absf(q.x) > 22.0 or not _free(q, r + 0.3):
 					continue
-				_place(id, q.x, q.z, rng.randf() * 360.0 if not id in ["windmill", "statue"] else rng.randf_range(-30, 30), rng.randf_range(0.85, 1.2), r * 1.4)
+				var yaw := rng.randf() * 360.0 if not id in ["windmill", "statue"] else rng.randf_range(-30, 30)
+				if id in ["cottage_1", "cottage_2", "tent"]:
+					var to := _road_near(q) - q
+					yaw = rad_to_deg(atan2(to.x, to.z))   # kapi yola baksin
+				_place(id, q.x, q.z, yaw, rng.randf_range(0.85, 1.2), r * 1.4)
 				if id == "campfire":
 					_lamps.append(Vector4(q.x, height(q.x, q.z) + 0.7, q.z, 1.8))
 				left -= 1
@@ -649,11 +687,37 @@ func _free(p: Vector3, r: float) -> bool:
 
 
 func _road_dist(p: Vector3) -> float:
-	var best := INF
+	return _road_near(p).distance_to(p)
+
+
+func _road_near(p: Vector3) -> Vector3:
+	var best := Vector3(0, 0, INF)
 	for id: String in curves:
-		var c: Curve3D = curves[id]
-		best = minf(best, c.get_closest_point(p).distance_to(p))
+		var q := (curves[id] as Curve3D).get_closest_point(p)
+		if q.distance_squared_to(p) < best.distance_squared_to(p):
+			best = q
 	return best
+
+
+## Koy ici yolun kenarina uzaklik; yolun ustunde eksi.
+func _lane_gap(p: Vector3) -> float:
+	var best := INF
+	if p.z < 6.0:
+		for l: Array in lanes:
+			best = minf(best, (l[0] as Curve3D).get_closest_point(p).distance_to(p) - float(l[1]))
+	return best
+
+
+## Cismin altindaki en yuksek ve en alcak nokta arasindaki fark.
+func _slope(p: Vector3, r: float) -> float:
+	var lo := INF
+	var hi := -INF
+	for k in 8:
+		var v := Vector2.from_angle(k * PI / 4) * r
+		var h := height(p.x + v.x, p.z + v.y)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	return hi - lo
 
 
 ## Ekran yonunu (joystick) dunya yonune cevirir.

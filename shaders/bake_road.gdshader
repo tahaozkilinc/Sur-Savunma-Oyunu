@@ -3,6 +3,7 @@ render_mode unshaded, depth_draw_never, cull_disabled;
 // Toprak yol: koyu kenar, acik orta, teker izi, cakil. Zemin dokusuna pisirilir.
 uniform sampler2D noise_tex : repeat_enable, filter_linear;
 uniform vec3 c0; uniform vec3 c1; uniform vec3 c2; uniform vec3 lip;
+uniform float core = 0.0;    // 1: yalniz yolun ortasi; butun kenarlarin ustune cizilir, kavsakta kenar izi kalmaz
 uniform float water = 0.0;   // 1: nehir ve gol
 varying vec2 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
@@ -36,5 +37,5 @@ void fragment() {
 		c = mix(lip, c, smoothstep(0.13, 0.15, e));
 	}
 	ALBEDO = c;
-	ALPHA = smoothstep(0.06, 0.09, e);
+	ALPHA = mix(smoothstep(0.06, 0.09, e), smoothstep(0.19, 0.25, e), core);
 }
